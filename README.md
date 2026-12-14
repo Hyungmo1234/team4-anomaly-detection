@@ -9,20 +9,20 @@
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install .
 streamlit run streamlit_app.py
 ```
 
-`data/samples/` 에 데모 CSV가 들어 있다. 원본 zip으로 다시 만들려면 `python scripts/download_all.py`. shap이 필요하면 `pip install -r requirements-optional.txt`. 테스트는 `pip install -r requirements-dev.txt` 뒤에 `pytest`.
+`data/samples/` 에 데모 CSV가 gzip으로 들어 있다. 화면은 풀어서 읽는다. 원본 zip으로 다시 만들려면 `python scripts/download_all.py`. shap이 필요하면 `pip install -r requirements-optional.txt`. 테스트는 `pip install -r requirements-dev.txt` 뒤에 `pytest`.
 
 ## 샘플
 
 | 파일 | 내용 |
 | --- | --- |
-| `metropt3_sample.csv` | MetroPT-3를 1분 평균으로 줄인 252,720행. 2020-02-01 00:00 ~ 2020-09-01 03:59. `failure`는 UCI 고장 구간, `pre_failure`는 각 시작 24시간 전 |
-| `hydraulic_features.csv` | UCI 447. 사이클 2,205개의 센서 평균·표준편차·최소·최대와 cooler, valve, pump, accumulator, stable |
-| `ai4i2020.csv` | UCI 601. 1만 행. 고장 모드 열은 `Machine failure`를 만들 때 빼야 한다 |
-| `generic_iot_sample.csv` | 업로드 연습용 합성 2,401행. Kaggle 원본이 아니다 |
+| `metropt3_sample.csv.gz` | MetroPT-3를 1분 평균으로 줄인 252,720행. 2020-02-01 00:00 ~ 2020-09-01 03:59. `failure`는 UCI 고장 구간, `pre_failure`는 각 시작 24시간 전 |
+| `hydraulic_features.csv.gz` | UCI 447. 사이클 2,205개의 센서 평균·표준편차·최소·최대와 cooler, valve, pump, accumulator, stable |
+| `ai4i2020.csv.gz` | UCI 601. 1만 행. 고장 모드 열은 `Machine failure`를 만들 때 빼야 한다 |
+| `generic_iot_sample.csv.gz` | 업로드 연습용 합성 2,401행. Kaggle 원본이 아니다 |
 
 원본 MetroPT-3는 10초 간격이다. UCI 본문의 1Hz와 속성 설명의 0.1Hz가 다르고, 행 수와 실제 간격은 10초와 맞다. 1분 파일은 약 29MB라 저장소에 넣었다.
 
@@ -76,7 +76,7 @@ KMeans 선행시간(2%): 공기 누출 1은 19.4시간, 2는 0.23시간, 3은 47
 - DBSCAN 점수는 핵심 점까지의 거리다. MLP 오토인코더는 은닉층 하나의 얕은 병목이다.
 - 리더보드는 세션 메모리만 사용한다. 정확도는 불균형에서 오해를 부르고, 이상 점수 단위는 모델마다 다르다.
 - shap, xgboost, lightgbm이 없으면 그 기능만 빠진다. PyCaret 같은 자동 학습 묶음은 쓰지 않는다.
-- Kaggle 제조 CSV는 로그인이 필요해 넣지 않았다. `generic_iot_sample.csv`는 합성이다.
+- Kaggle 제조 CSV는 로그인이 필요해 넣지 않았다. `generic_iot_sample.csv.gz`는 합성이다.
 
 ## 출처
 

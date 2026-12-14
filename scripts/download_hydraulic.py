@@ -10,7 +10,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw" / "hydraulic.zip"
-OUT = ROOT / "data" / "samples" / "hydraulic_features.csv"
+OUT = ROOT / "data" / "samples" / "hydraulic_features.csv.gz"
 URL = "https://archive.ics.uci.edu/static/public/447/condition+monitoring+of+hydraulic+systems.zip"
 SENSORS = (
     "PS1",
@@ -89,7 +89,7 @@ def main() -> None:
         if col not in profile.columns:
             out[col] = out[col].astype(float).round(5)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    out.to_csv(OUT, index=False)
+    out.to_csv(OUT, index=False, compression="gzip")
     print(f"hydraulic rows={len(out)} cols={out.shape[1]} bytes={OUT.stat().st_size}")
 
 

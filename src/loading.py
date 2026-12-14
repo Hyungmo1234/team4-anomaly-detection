@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import gzip
 import io
 import re
 from pathlib import Path
@@ -59,8 +60,17 @@ def _detect_sep(raw: bytes, encoding: str) -> str:
     return sep if n else ","
 
 
+def _maybe_decompress(raw: bytes) -> bytes:
+    if raw.startswith(b"\x1f\x8b"):
+        try:
+            return gzip.decompress(raw)
+        except OSError as exc:
+            raise ValueError("압축 CSV를 풀지 못했습니다.") from exc
+    return raw
+
+
 def read_csv_any(source) -> pd.DataFrame:
-    raw = _as_bytes(source)
+    raw = _maybe_decompress(_as_bytes(source))
     if not raw or not raw.strip():
         raise ValueError("파일이 비어 있습니다.")
     encoding = _detect_encoding(raw)

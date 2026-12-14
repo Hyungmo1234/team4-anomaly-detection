@@ -34,7 +34,7 @@ PRESETS: dict[str, Preset] = {
     "metropt3": Preset(
         id="metropt3",
         name="MetroPT-3 공기압축기",
-        filename="metropt3_sample.csv",
+        filename="metropt3_sample.csv.gz",
         summary="지하철 공기 생산 장치. 라벨은 없고, 보고된 공기 누출 4건으로 failure를 만들었습니다.",
         detail=(
             "UCI 791. 2020년 2월부터 여름까지 약 10초마다 기록된 압축기 센서입니다. "
@@ -54,7 +54,7 @@ PRESETS: dict[str, Preset] = {
     "hydraulic": Preset(
         id="hydraulic",
         name="유압 시스템 상태",
-        filename="hydraulic_features.csv",
+        filename="hydraulic_features.csv.gz",
         summary="사이클 2,205개의 센서를 평균·표준편차·최소·최대로 모은 표. 타깃 4개와 stable.",
         detail=(
             "UCI 447. 60초 사이클마다 압력, 유량, 온도, 진동을 측정합니다. "
@@ -72,7 +72,7 @@ PRESETS: dict[str, Preset] = {
     "ai4i": Preset(
         id="ai4i",
         name="AI4I 2020 예지보전",
-        filename="ai4i2020.csv",
+        filename="ai4i2020.csv.gz",
         summary="합성 제조 설비 1만 행. Machine failure와 고장 모드 TWF/HDF/PWF/OSF/RNF.",
         detail=(
             "UCI 601. 공기 온도, 공정 온도, 회전수, 토크, 공구 마모로 기계 고장을 맞춥니다. "
@@ -96,7 +96,7 @@ PRESETS: dict[str, Preset] = {
     "generic": Preset(
         id="generic",
         name="합성 IoT 예시",
-        filename="generic_iot_sample.csv",
+        filename="generic_iot_sample.csv.gz",
         summary="업로드 연습용 합성 데이터. Kaggle 제조 모니터링 CSV와 비슷한 열 이름입니다.",
         detail=(
             "Kaggle 원본이 아닙니다. 로그인 없이 올리기·날짜·설비 ID·여러 타깃 열을 "

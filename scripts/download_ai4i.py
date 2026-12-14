@@ -10,7 +10,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw" / "ai4i.zip"
-OUT = ROOT / "data" / "samples" / "ai4i2020.csv"
+OUT = ROOT / "data" / "samples" / "ai4i2020.csv.gz"
 URL = "https://archive.ics.uci.edu/static/public/601/ai4i+2020+predictive+maintenance+dataset.zip"
 
 
@@ -35,7 +35,7 @@ def main() -> None:
         with archive.open(names[0]) as src, OUT.open("wb") as dst:
             shutil.copyfileobj(src, dst)
     frame = pd.read_csv(OUT, encoding="utf-8-sig")
-    frame.to_csv(OUT, index=False)
+    frame.to_csv(OUT, index=False, compression="gzip")
     print(f"ai4i rows={len(frame)} cols={list(frame.columns)} bytes={OUT.stat().st_size}")
 
 

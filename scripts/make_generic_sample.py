@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "data" / "samples" / "generic_iot_sample.csv"
+OUT = ROOT / "data" / "samples" / "generic_iot_sample.csv.gz"
 
 
 def main() -> None:
@@ -51,7 +51,7 @@ def main() -> None:
     )
     frame = pd.concat([frame, frame.iloc[[10]]], ignore_index=True)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    frame.to_csv(OUT, index=False)
+    frame.to_csv(OUT, index=False, compression="gzip")
     print(f"generic rows={len(frame)} anomaly={int(anomaly_flag.sum())} path={OUT} bytes={OUT.stat().st_size}")
 
 

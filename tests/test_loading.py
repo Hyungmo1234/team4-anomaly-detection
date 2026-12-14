@@ -1,3 +1,5 @@
+import gzip
+
 import pandas as pd
 
 from src.loading import even_sample, load_dataframe, profile_dataframe
@@ -20,6 +22,13 @@ def test_profile_roles():
     assert "failure" in profile["label_cols"]
     assert "sensor" in profile["numeric_features"]
     assert "machine_id" in profile["group_candidates"]
+
+
+def test_gzip_csv():
+    raw = gzip.compress("날짜,센서\n2024-01-01 00:00:00,1.5\n".encode("utf-8"))
+    df, note = load_dataframe(raw, 0)
+    assert list(df.columns) == ["날짜", "센서"]
+    assert note == ""
 
 
 def test_semicolon_and_cp949():

@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
 from src.metro_labels import ANALOG_COLUMNS, DIGITAL_COLUMNS, label_timestamps
 RAW = ROOT / "data" / "raw" / "metropt3.zip"
 GENERATED = ROOT / "data" / "generated"
-SAMPLE = ROOT / "data" / "samples" / "metropt3_sample.csv"
+SAMPLE = ROOT / "data" / "samples" / "metropt3_sample.csv.gz"
 URL = "https://archive.ics.uci.edu/static/public/791/metropt+3+dataset.zip"
 LIMIT = 45 * 1024 * 1024
 SENSORS = list(ANALOG_COLUMNS) + list(DIGITAL_COLUMNS)
@@ -105,7 +105,10 @@ def _windowed(frame: pd.DataFrame) -> pd.DataFrame:
 
 def _write(frame: pd.DataFrame, path: Path) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
-    frame.to_csv(path, index=False)
+    if path.suffix == ".gz":
+        frame.to_csv(path, index=False, compression="gzip")
+    else:
+        frame.to_csv(path, index=False)
     return path.stat().st_size
 
 
