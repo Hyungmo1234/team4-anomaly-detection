@@ -31,7 +31,7 @@ def goto(at: AppTest, url: str) -> AppTest:
 
 
 def main() -> None:
-    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=180).run()
+    at = AppTest.from_file(str(ROOT / "streamlit_app.py"), default_timeout=180).run()
     ok = report(at, "metro overview")
     for url in ("preprocess", "anomaly", "supervised", "summary"):
         at = goto(at, url)

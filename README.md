@@ -10,7 +10,7 @@
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-streamlit run app.py
+streamlit run streamlit_app.py
 ```
 
 `data/samples/` 에 데모 CSV가 들어 있다. 원본 zip으로 다시 만들려면 `python scripts/download_all.py`. shap이 필요하면 `pip install -r requirements-optional.txt`.
