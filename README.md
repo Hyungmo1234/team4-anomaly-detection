@@ -13,13 +13,7 @@ pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-`data/samples/` 에 데모 CSV가 들어 있다. 원본 zip으로 다시 만들려면 `python scripts/download_all.py`. shap이 필요하면 `pip install -r requirements-optional.txt`.
-
-테스트:
-
-```bash
-pytest
-```
+`data/samples/` 에 데모 CSV가 들어 있다. 원본 zip으로 다시 만들려면 `python scripts/download_all.py`. shap이 필요하면 `pip install -r requirements-optional.txt`. 테스트는 `pip install -r requirements-dev.txt` 뒤에 `pytest`.
 
 ## 샘플
 
