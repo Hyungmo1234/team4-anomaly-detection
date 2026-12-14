@@ -1,6 +1,9 @@
 [server]
-maxUploadSize = 600
+address = "0.0.0.0"
 headless = true
+fileWatcherType = "none"
+runOnSave = false
+maxUploadSize = 600
 
 [browser]
 gatherUsageStats = false
