@@ -4,13 +4,19 @@
 
 공기압축기, 유압 시험대, 합성 제조 설비 CSV를 올리고 전처리한 뒤, 비지도 이상탐지와 지도학습을 같은 리더보드에서 비교한다. 화면 문구는 한국어다.
 
-## 실행
+## 온라인 데모
+
+Streamlit Community Cloud에서 이 저장소의 `main`을 배포한다. 메인 파일은 루트의 `app.py`다. Advanced settings에서 Python **3.12**를 고른다. `scikit-learn` 1.10은 3.12 이상에서만 설치된다. `runtime.txt`에도 `python-3.12`를 적어 두었다.
+
+데모 주소: `https://<앱-이름>.streamlit.app`
+
+로컬에서 같은 화면:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install .
-streamlit run streamlit_app.py
+pip install -r requirements.txt
+streamlit run app.py
 ```
 
 `data/samples/` 에 데모 CSV가 gzip으로 들어 있다. 화면은 풀어서 읽는다. 원본 zip으로 다시 만들려면 `python scripts/download_all.py`. shap이 필요하면 `pip install -r requirements-optional.txt`. 테스트는 `pip install -r requirements-dev.txt` 뒤에 `pytest`.

@@ -1,9 +1,10 @@
 #!/bin/sh
-# Grok Build가 넘기는 PORT에 붙인다. 로컬에서 직접 실행하면 8080.
+# 로컬에서 포트를 바꿔 띄울 때. Community Cloud는 이 파일을 쓰지 않고 app.py를 실행한다.
 set -eu
-PORT="${PORT:-8080}"
-exec python -m streamlit run streamlit_app.py \
-  --server.address=0.0.0.0 \
-  --server.port="$PORT" \
-  --server.headless=true \
-  --browser.gatherUsageStats=false
+if [ -n "${PORT:-}" ]; then
+  exec python -m streamlit run app.py \
+    --server.port="$PORT" \
+    --server.headless=true \
+    --browser.gatherUsageStats=false
+fi
+exec python -m streamlit run app.py --browser.gatherUsageStats=false
