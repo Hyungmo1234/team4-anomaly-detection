@@ -5,8 +5,16 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from src.charts import corr_heatmap, distribution, dtype_pie, missing_bar, sensor_preview
-from src.loading import dtype_counts, numeric_describe
+from src.charts import (
+    corr_heatmap,
+    distribution,
+    dtype_pie,
+    hdd_failures_by_model,
+    hdd_smart_before_failure,
+    missing_bar,
+    sensor_preview,
+)
+from src.loading import dtype_counts, numeric_describe, within_group_step
 from src.metro_labels import LITERATURE_NOTE
 from src.presets import get_preset
 from src.ui_shell import active_windows, fmt_time, kpi_row, plot_fig, require_df
@@ -33,17 +41,32 @@ def render() -> None:
         ]
     )
     if profile.get("time_col"):
+        step = profile.get("time_step")
+        if preset is not None and preset.group_column:
+            step = within_group_step(df, profile["time_col"], preset.group_column) or step
         st.caption(
             f"시간 열 {profile['time_col']}"
-            + (f", 간격 중앙값 {profile['time_step']}" if profile.get("time_step") else "")
+            + (f", 간격 중앙값 {step}" if step else "")
             + (f", {tmin} ~ {tmax}" if profile.get("time_min") is not None else "")
         )
     if preset is not None:
         st.info(preset.summary)
+        if preset.citations:
+            st.markdown(" · ".join(f"[{text}]({url})" for text, url in preset.citations))
         with st.expander("데이터 설명"):
             st.write(preset.detail)
             if preset.id == "metropt3":
                 st.caption(LITERATURE_NOTE)
+        if preset.id == "backblaze":
+            raw = st.session_state.get("raw_df")
+            if raw is not None:
+                plot_fig(hdd_failures_by_model(raw))
+                plot_fig(hdd_smart_before_failure(raw))
+                st.caption(
+                    "고장 드라이브는 첫 failure=1 날을 0으로, 정상 드라이브는 관측 마지막 날을 0으로 맞췄습니다. "
+                    "이 카운터의 중앙값은 대부분 0이라, 그날 값이 0보다 큰 드라이브 비율로 그렸습니다. "
+                    "정상은 최대 400대입니다. 왼쪽 끝은 그날까지 기록이 있는 드라이브만 포함합니다."
+                )
     note = st.session_state.get("load_note")
     if note:
         st.caption(note)

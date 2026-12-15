@@ -20,13 +20,13 @@ from src.charts import (
 )
 from src.explain import interpret_supervised, top_features
 from src.loading import feature_options
-from src.presets import get_preset, resolve_default_features
+from src.presets import get_preset, group_split_column, resolve_default_features
 from src.supervised import attach_shap, infer_task, rescore_supervised, run_supervised
 from src.ui_board import push_rows, render_board, rows_from_supervised
 from src.ui_shell import collect_params, ensure, kpi_row, pick_models, plot_fig, require_df, work_frame
 
 
-def _best(batch):
+def _best(batch, prefer_pr: bool = False):
     ok = [result for result in batch.results if not result.error and result.metrics]
     if not ok:
         return None
@@ -40,8 +40,12 @@ def _best(batch):
             return (r2, -rmse)
         f1 = result.metrics.get("f1")
         pr = result.metrics.get("pr_auc")
+        recall = result.metrics.get("recall")
         f1 = f1 if f1 is not None and np.isfinite(f1) else -1
         pr = pr if pr is not None and np.isfinite(pr) else -1
+        recall = recall if recall is not None and np.isfinite(recall) else -1
+        if prefer_pr:
+            return (pr, recall, f1)
         return (f1, pr)
 
     return max(ok, key=score)
@@ -57,6 +61,15 @@ def render() -> None:
     ban = set(profile.get("id_cols") or [])
     if time_col:
         ban.add(time_col)
+    if preset is not None:
+        labels = set(profile.get("label_cols") or [])
+        for col in preset.leak_columns:
+            if col not in base.columns or col == preset.suggested_target or col in labels:
+                continue
+            series = base[col]
+            if pd.api.types.is_numeric_dtype(series) and int(series.nunique(dropna=True)) <= 12:
+                continue
+            ban.add(col)
     targets = [col for col in base.columns if col not in ban]
     if not targets:
         st.error("타깃으로 쓸 열이 없습니다.")
@@ -77,7 +90,13 @@ def render() -> None:
         task = "regression"
     else:
         task = inferred
-    st.caption(f"자동 판단은 {inferred_ko}입니다. 시간 열이 있으면 뒤쪽을 평가로 남기고 섞지 않습니다.")
+    if preset is not None and preset.split_by == "group":
+        st.caption(
+            f"자동 판단은 {inferred_ko}입니다. 같은 드라이브의 다른 날이 학습과 평가에 나뉘지 않게 일련번호로 나눕니다. "
+            "양성 비율이 낮으면 정확도보다 PR-AUC와 재현율을 봅니다."
+        )
+    else:
+        st.caption(f"자동 판단은 {inferred_ko}입니다. 시간 열이 있으면 뒤쪽을 평가로 남기고 섞지 않습니다.")
     if st.session_state.get("sv_resolved") != task:
         if st.session_state.get("sv_resolved") is not None:
             st.session_state.pop("sv_models", None)
@@ -138,6 +157,7 @@ def render() -> None:
                     [spec.key for spec in chosen],
                     params,
                     time_col=time_col,
+                    group_col=group_split_column(preset, work.columns),
                     task=task,
                     test_size=float(st.session_state.sv_test_size),
                     class_weight=bool(st.session_state.sv_balance),
@@ -177,7 +197,8 @@ def render() -> None:
         render_board("supervised")
         return
     names = [result.name for result in ok]
-    best = _best(batch)
+    prefer_pr = bool(preset and preset.emphasize_pr and batch.task == "classification")
+    best = _best(batch, prefer_pr=prefer_pr)
     if "sv_focus" not in st.session_state or st.session_state.sv_focus not in names:
         st.session_state.sv_focus = best.name if best else names[0]
     focus_name = st.selectbox("볼 모델", names, key="sv_focus")
@@ -206,16 +227,29 @@ def render() -> None:
             value = metrics.get(key)
             return "-" if value is None or not np.isfinite(value) else f"{value:.3f}"
 
-        kpi_row(
-            [
-                ("F1", cell("f1")),
-                ("정밀도", cell("precision")),
-                ("재현율", cell("recall")),
-                ("PR-AUC", cell("pr_auc")),
-                ("ROC-AUC", cell("roc_auc")),
-                ("정확도", cell("accuracy")),
-            ]
-        )
+        if prefer_pr:
+            kpi_row(
+                [
+                    ("PR-AUC", cell("pr_auc")),
+                    ("재현율", cell("recall")),
+                    ("F1", cell("f1")),
+                    ("정밀도", cell("precision")),
+                    ("ROC-AUC", cell("roc_auc")),
+                    ("정확도", cell("accuracy")),
+                ]
+            )
+            st.caption("양성 비율이 약 0.64%라 정확도는 거의 항상 높습니다. PR-AUC와 재현율을 먼저 봅니다.")
+        else:
+            kpi_row(
+                [
+                    ("F1", cell("f1")),
+                    ("정밀도", cell("precision")),
+                    ("재현율", cell("recall")),
+                    ("PR-AUC", cell("pr_auc")),
+                    ("ROC-AUC", cell("roc_auc")),
+                    ("정확도", cell("accuracy")),
+                ]
+            )
     st.info(interpret_supervised(batch))
     names_top = top_features(focus)
     if names_top:

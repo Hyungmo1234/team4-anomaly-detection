@@ -1,4 +1,4 @@
-"""샘플 네 개를 만든다. import만으로는 받지 않는다."""
+"""샘플을 만든다. import만으로는 받지 않는다."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ def _load(name: str):
 
 
 def main() -> None:
-    for name in ("make_generic_sample", "download_ai4i", "download_hydraulic", "download_metropt3"):
+    for name in ("make_generic_sample", "download_ai4i", "download_hydraulic", "download_metropt3", "download_backblaze"):
         print(f"=== {name}", flush=True)
         _load(name).main()
 

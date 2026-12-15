@@ -18,7 +18,7 @@ from src.charts import (
 from src.explain import interpret_anomaly, signed_shift
 from src.loading import feature_options
 from src.metrics import lead_times
-from src.presets import get_preset, resolve_default_features
+from src.presets import get_preset, group_split_column, resolve_default_features
 from src.ui_board import push_rows, render_board, rows_from_anomaly
 from src.ui_shell import (
     active_windows,
@@ -147,6 +147,7 @@ def render() -> None:
                     [spec.key for spec in chosen],
                     params,
                     time_col=profile.get("time_col"),
+                    group_col=group_split_column(preset, work.columns),
                     label_col=label,
                     test_size=float(st.session_state.an_test_size),
                     fit_on_normal=bool(st.session_state.an_fit_normal),
@@ -214,25 +215,45 @@ def render() -> None:
     metrics = focus.metrics or {}
     pr = metrics.get("pr_auc")
     f1 = metrics.get("f1")
+    recall = metrics.get("recall")
     windows = active_windows(work)
     leads = []
     if windows and batch.time_col:
         clock = work.iloc[batch.row_pos][batch.time_col]
         leads = lead_times(clock, scores, focus.threshold, windows, batch.lookback, batch.persist)
-    kpi_row(
-        [
-            ("평가 이상 비율", f"{eval_rate:.2%}" if np.isfinite(eval_rate) else "-"),
-            ("점수 임계값", f"{focus.threshold:.4g}"),
-            ("PR-AUC", "-" if pr is None or not np.isfinite(pr) else f"{pr:.3f}"),
-            ("F1", "-" if f1 is None or not np.isfinite(f1) else f"{f1:.3f}"),
-            ("최장 선행", _lead_kpi(leads) if leads else "-"),
-            ("학습 행", f"{focus.n_fit:,}"),
-        ]
-    )
-    st.caption(
-        "임계값은 학습에 쓴 점수 분포의 상위 비율입니다. "
-        "점 단위 F1은 공식 고장 구간만 양성으로 보므로, 고장 전에 점수가 오르면 거짓 양성으로 잡힙니다. 선행시간은 따로 계산합니다."
-    )
+    def _metric(value):
+        return "-" if value is None or not np.isfinite(value) else f"{value:.3f}"
+
+    if preset is not None and preset.emphasize_pr:
+        kpi_row(
+            [
+                ("PR-AUC", _metric(pr)),
+                ("재현율", _metric(recall)),
+                ("F1", _metric(f1)),
+                ("평가 이상 비율", f"{eval_rate:.2%}" if np.isfinite(eval_rate) else "-"),
+                ("점수 임계값", f"{focus.threshold:.4g}"),
+                ("학습 행", f"{focus.n_fit:,}"),
+            ]
+        )
+        st.caption(
+            "평가는 7일 내 고장(fail_within_7d)입니다. 양성 비율이 낮아 PR-AUC와 재현율을 먼저 봅니다. "
+            "임계값은 학습에 쓴 점수 분포의 상위 비율입니다."
+        )
+    else:
+        kpi_row(
+            [
+                ("평가 이상 비율", f"{eval_rate:.2%}" if np.isfinite(eval_rate) else "-"),
+                ("점수 임계값", f"{focus.threshold:.4g}"),
+                ("PR-AUC", _metric(pr)),
+                ("F1", _metric(f1)),
+                ("최장 선행", _lead_kpi(leads) if leads else "-"),
+                ("학습 행", f"{focus.n_fit:,}"),
+            ]
+        )
+        st.caption(
+            "임계값은 학습에 쓴 점수 분포의 상위 비율입니다. "
+            "점 단위 F1은 공식 고장 구간만 양성으로 보므로, 고장 전에 점수가 오르면 거짓 양성으로 잡힙니다. 선행시간은 따로 계산합니다."
+        )
     if preset is not None and preset.id == "metropt3":
         from src.metro_labels import LITERATURE_NOTE
 

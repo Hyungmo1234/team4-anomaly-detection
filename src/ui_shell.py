@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from src.loading import load_dataframe, profile_dataframe
+from src.loading import compact_hdd_frame, load_dataframe, profile_dataframe, sample_by_groups
 from src.metro_labels import looks_like_metro, windows_overlapping
 from src.preprocessing import default_prepare
 from src.presets import PRESETS, get_preset, preset_path
@@ -72,10 +72,24 @@ def ensure(key: str, value) -> None:
 
 @st.cache_data(show_spinner=False)
 def load_preset_cached(preset_id: str, max_rows: int):
-    path = preset_path(PRESETS[preset_id])
+    preset = PRESETS[preset_id]
+    path = preset_path(preset)
     if not path.exists():
         raise FileNotFoundError(path)
-    return load_dataframe(path, max_rows)
+    if not preset.group_column:
+        return load_dataframe(path, max_rows)
+    df, note = load_dataframe(path, 0)
+    if preset.id == "backblaze":
+        df = compact_hdd_frame(df)
+    if max_rows and len(df) > max_rows:
+        n0 = len(df)
+        protect = "failed_drive" if "failed_drive" in df.columns else preset.anomaly_label
+        df = sample_by_groups(df, int(max_rows), preset.group_column, protect)
+        note = (
+            f"원본 {n0:,}행 중 드라이브를 쪼개지 않고 {len(df):,}행을 남겼습니다. "
+            "고장난 드라이브를 먼저 넣습니다. 상한이 그 기록보다 작으면 일부 드라이브만 남습니다."
+        )
+    return df, note
 
 
 def set_data(df: pd.DataFrame, name: str, preset_id: str | None, note: str) -> None:
@@ -108,6 +122,12 @@ def render_sidebar() -> None:
         st.session_state.sb_preset_name = "MetroPT-3 공기압축기"
     ensure("sb_max_rows", 0)
     st.sidebar.selectbox("예시 데이터", list(labels), key="sb_preset_name")
+    picked = PRESETS.get(labels.get(st.session_state.sb_preset_name, ""))
+    if picked is not None and picked.id == "backblaze":
+        st.sidebar.caption(
+            "Toshiba 2024 Q3는 435,263행입니다. Community Cloud(1GB)에서는 최대 행 수를 100000 전후로 두세요. "
+            "0이면 전체를 읽습니다. 날짜는 쪼개지 않고, 고장난 드라이브를 먼저 남깁니다."
+        )
     upload = st.sidebar.file_uploader("CSV 업로드", type=["csv"])
     st.sidebar.number_input("최대 행 수 (0=전체)", min_value=0, step=10000, key="sb_max_rows")
     if "raw_df" not in st.session_state:

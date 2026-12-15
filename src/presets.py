@@ -28,6 +28,10 @@ class Preset:
     anomaly_label: str | None = None
     leak_columns: tuple[str, ...] = ()
     has_windows: bool = False
+    split_by: str = "time"
+    group_column: str | None = None
+    emphasize_pr: bool = False
+    citations: tuple[tuple[str, str], ...] = ()
 
 
 PRESETS: dict[str, Preset] = {
@@ -115,6 +119,53 @@ PRESETS: dict[str, Preset] = {
             "predicted_remaining_life",
         ),
     ),
+    "backblaze": Preset(
+        id="backblaze",
+        name="Backblaze HDD (Toshiba, 2024 Q3)",
+        filename="toshiba_q3_2024_dashboard_sample.csv.gz",
+        summary=(
+            "Backblaze Drive Stats, Toshiba 하드디스크, 2024년 3분기. "
+            "고장 드라이브 364대의 일별 기록 전부와 정상 드라이브의 5%(시드 42)입니다."
+        ),
+        detail=(
+            "435,263행, 드라이브 5,053대. 하루 한 행이고 같은 serial_number가 여러 날에 나옵니다. "
+            "지도학습 기본 타깃은 fail_within_7d(약 0.64% 양성)이고, 당일 고장 failure도 고를 수 있습니다. "
+            "피처는 SMART raw 열만 씁니다. failure, failed_drive, fail_within_7d, serial_number, date는 "
+            "답이 새거나 식별자라 피처에서 뺍니다. 학습과 평가는 행이 아니라 드라이브 단위로 나눕니다. "
+            "Community Cloud(1GB)에서는 사이드바 최대 행 수를 10만 전후로 두는 편이 안전합니다. "
+            "줄여도 고장난 드라이브는 우선 남깁니다."
+        ),
+        feature_rule="list",
+        default_features=(
+            "smart_5_raw",
+            "smart_9_raw",
+            "smart_191_raw",
+            "smart_192_raw",
+            "smart_193_raw",
+            "smart_194_raw",
+            "smart_196_raw",
+            "smart_197_raw",
+            "smart_198_raw",
+            "smart_199_raw",
+        ),
+        suggested_group="serial_number",
+        suggested_target="fail_within_7d",
+        anomaly_label="fail_within_7d",
+        leak_columns=("failure", "failed_drive", "fail_within_7d", "serial_number", "date"),
+        split_by="group",
+        group_column="serial_number",
+        emphasize_pr=True,
+        citations=(
+            (
+                "Data: Backblaze Drive Stats",
+                "https://www.backblaze.com/cloud-storage/resources/hard-drive-test-data",
+            ),
+            (
+                "전체 데이터 릴리스",
+                "https://github.com/Hyungmo1234/team4-anomaly-detection/releases/tag/data-backblaze-toshiba-q3-2024",
+            ),
+        ),
+    ),
 }
 
 
@@ -126,6 +177,15 @@ def get_preset(preset_id: str | None) -> Preset | None:
 
 def preset_path(preset: Preset) -> Path:
     return SAMPLE_DIR / preset.filename
+
+
+def group_split_column(preset: Preset | None, columns) -> str | None:
+    """시간 열보다 우선하는 그룹 분할. 해당 데이터셋만 드라이브 단위로 나눈다."""
+    if preset is None or preset.split_by != "group" or not preset.group_column:
+        return None
+    if preset.group_column not in set(columns):
+        return None
+    return preset.group_column
 
 
 def resolve_default_features(preset: Preset | None, columns) -> list[str]:

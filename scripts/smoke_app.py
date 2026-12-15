@@ -54,8 +54,10 @@ def main() -> None:
     at = goto(at, "summary")
     ok = report(at, "metro summary after train") and ok
 
-    for dataset in ("유압 시스템 상태", "AI4I 2020 예지보전", "합성 IoT 예시"):
+    for dataset in ("유압 시스템 상태", "AI4I 2020 예지보전", "합성 IoT 예시", "Backblaze HDD (Toshiba, 2024 Q3)"):
         at = goto(at, "overview")
+        if dataset.startswith("Backblaze"):
+            at.sidebar.number_input[0].set_value(40000)
         at.sidebar.selectbox[0].set_value(dataset)
         for button in at.sidebar.button:
             if button.label == "불러오기":

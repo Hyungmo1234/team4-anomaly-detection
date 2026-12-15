@@ -29,8 +29,11 @@ streamlit run app.py
 | `hydraulic_features.csv.gz` | UCI 447. 사이클 2,205개의 센서 평균·표준편차·최소·최대와 cooler, valve, pump, accumulator, stable |
 | `ai4i2020.csv.gz` | UCI 601. 1만 행. 고장 모드 열은 `Machine failure`를 만들 때 빼야 한다 |
 | `generic_iot_sample.csv.gz` | 업로드 연습용 합성 2,401행. Kaggle 원본이 아니다 |
+| `toshiba_q3_2024_dashboard_sample.csv.gz` | Backblaze Drive Stats, Toshiba, 2024 Q3. 435,263행, 드라이브 5,053대(고장 364대 전체 + 정상 5%, 시드 42). 지도학습 기본 타깃 `fail_within_7d`, 분할은 `serial_number` |
 
 원본 MetroPT-3는 10초 간격이다. UCI 본문의 1Hz와 속성 설명의 0.1Hz가 다르고, 행 수와 실제 간격은 10초와 맞다. 1분 파일은 약 29MB라 저장소에 넣었다.
+
+Backblaze 샘플은 [Drive Stats](https://www.backblaze.com/cloud-storage/resources/hard-drive-test-data)의 Toshiba 2024 Q3를 줄인 것이다. 전체 표는 [릴리스](https://github.com/Hyungmo1234/team4-anomaly-detection/releases/tag/data-backblaze-toshiba-q3-2024)에 있다. 같은 드라이브가 여러 날에 있으므로 행을 무작위로 나누지 않고 `serial_number`로 나눈다. 개요의 SMART 5·197·198 그림은 중앙값 대신 0보다 큰 드라이브 비율이다. Community Cloud(1GB)에서는 사이드바 최대 행 수를 10만 전후로 둔다. 0이면 43만 행을 모두 읽는다. 날짜는 쪼개지 않고 고장 드라이브를 먼저 남긴다.
 
 ## 화면 (데모 영상)
 

@@ -282,10 +282,19 @@ def _fit_model(key: str, params: dict, X_raw: np.ndarray, names: list[str], fit_
     return _finite(scores), extras, note.strip(), used, sampled, len(used_idx)
 
 
-def split_positions(n: int, y_bin: np.ndarray | None, times, test_size: float, fit_on_normal: bool):
+def split_positions(n: int, y_bin: np.ndarray | None, times, test_size: float, fit_on_normal: bool, groups=None):
     warnings = []
     time_cut = None
-    if times is not None:
+    if groups is not None and len(pd.unique(np.asarray(groups))) >= 2:
+        from sklearn.model_selection import GroupShuffleSplit
+
+        fit_pos, eval_pos = next(
+            GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=42).split(
+                np.arange(n), y_bin, np.asarray(groups)
+            )
+        )
+        protocol = f"그룹 단위 {test_size:.0%} 평가 (같은 그룹은 한쪽에만)"
+    elif times is not None:
         order = np.argsort(np.asarray(times))
         cut = int(round(n * (1.0 - test_size)))
         cut = min(max(cut, 1), n - 1)
@@ -351,6 +360,7 @@ def run_anomaly_models(
     test_size: float = 0.3,
     fit_on_normal: bool = True,
     rate: float = 0.02,
+    group_col: str | None = None,
     data_key=(),
     on_progress=None,
 ) -> AnomalyBatch:
@@ -362,6 +372,8 @@ def run_anomaly_models(
         keep &= df[label_col].notna().to_numpy()
     if time_col and time_col in df.columns:
         keep &= pd.to_datetime(df[time_col], errors="coerce").notna().to_numpy()
+    if group_col and group_col in df.columns:
+        keep &= df[group_col].notna().to_numpy()
     row_pos = np.flatnonzero(keep)
     if len(row_pos) < 10:
         raise ValueError("학습할 행이 10개 미만입니다.")
@@ -373,8 +385,9 @@ def run_anomaly_models(
     y_bin = None
     if label_col and label_col in frame.columns:
         y_bin = anomaly_mask(frame[label_col]).astype(int)
+    groups = frame[group_col].astype(str).to_numpy() if group_col and group_col in frame.columns else None
     fit_pos, eval_pos, time_cut, protocol, warnings = split_positions(
-        len(frame), y_bin, times, test_size, fit_on_normal and y_bin is not None
+        len(frame), y_bin, times, test_size, fit_on_normal and y_bin is not None, groups=groups
     )
     if len(frame) < 40:
         warnings.append("행이 40개 미만이라 지표가 불안정할 수 있습니다.")

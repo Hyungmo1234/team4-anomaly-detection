@@ -126,6 +126,52 @@ def guess_time_column(df: pd.DataFrame) -> str | None:
     return None
 
 
+def sample_by_groups(
+    df: pd.DataFrame,
+    n: int,
+    group_col: str,
+    protect_col: str | None = None,
+    seed: int = 42,
+) -> pd.DataFrame:
+    """그룹을 쪼개지 않고 n행 안쪽에 맞춘다. protect 양성이 있는 그룹을 먼저 남긴다."""
+    if n <= 0 or len(df) <= n or group_col not in df.columns:
+        return df.reset_index(drop=True)
+    sizes = df.groupby(group_col, observed=True).size()
+    protected: set = set()
+    if protect_col and protect_col in df.columns:
+        flag = df.groupby(group_col, observed=True)[protect_col].max()
+        protected = set(flag[pd.to_numeric(flag, errors="coerce").fillna(0) > 0].index)
+    rng = np.random.default_rng(seed)
+    first = [group for group in sizes.index if group in protected]
+    rest = [group for group in sizes.index if group not in protected]
+    rng.shuffle(rest)
+    chosen: list = []
+    total = 0
+    for group in list(first) + list(rest):
+        size = int(sizes.loc[group])
+        if total + size > n:
+            continue
+        chosen.append(group)
+        total += size
+    if not chosen:
+        return df.iloc[0:0].reset_index(drop=True)
+    return df[df[group_col].isin(chosen)].reset_index(drop=True)
+
+
+def compact_hdd_frame(df: pd.DataFrame) -> pd.DataFrame:
+    """SMART 표만 줄인다. 다른 샘플의 dtype은 그대로 둔다."""
+    out = df
+    for col in out.columns:
+        if pd.api.types.is_float_dtype(out[col]):
+            out[col] = out[col].astype("float32")
+        elif pd.api.types.is_integer_dtype(out[col]) and not pd.api.types.is_bool_dtype(out[col]):
+            out[col] = pd.to_numeric(out[col], downcast="integer")
+    for col in ("model", "serial_number"):
+        if col in out.columns:
+            out[col] = out[col].astype("category")
+    return out
+
+
 def even_sample(df: pd.DataFrame, n: int, time_col: str | None = None) -> pd.DataFrame:
     """시간 순서를 유지한 채 균등 간격으로 n행을 뽑는다. 양 끝 행은 남긴다."""
     if n <= 0 or len(df) <= n:
@@ -246,15 +292,36 @@ def profile_dataframe(df: pd.DataFrame) -> dict:
     }
 
 
+def format_step(seconds: float) -> str:
+    if seconds < 90:
+        return f"{seconds:.0f}초"
+    if seconds < 5400:
+        return f"{seconds / 60:.1f}분"
+    if seconds < 20 * 3600:
+        return f"{seconds / 3600:.1f}시간"
+    return f"{seconds / 86400:.1f}일"
+
+
 def time_step_text(series: pd.Series) -> str | None:
     delta = pd.to_datetime(series).sort_values().diff().dt.total_seconds().median()
-    if delta is None or not np.isfinite(delta):
+    if delta is None or not np.isfinite(delta) or delta <= 0:
         return None
-    if delta < 90:
-        return f"{delta:.0f}초"
-    if delta < 5400:
-        return f"{delta / 60:.1f}분"
-    return f"{delta / 3600:.1f}시간"
+    return format_step(float(delta))
+
+
+def within_group_step(df: pd.DataFrame, time_col: str, group_col: str) -> str | None:
+    """같은 시각에 여러 장비가 있으면 전체 행 간격은 0이 된다. 장비 안의 간격을 쓴다."""
+    if time_col not in df.columns or group_col not in df.columns or len(df) < 2:
+        return None
+    ids = df[group_col].drop_duplicates()
+    if len(ids) > 300:
+        ids = ids.sample(300, random_state=42)
+    part = df.loc[df[group_col].isin(set(ids)), [group_col, time_col]].sort_values([group_col, time_col])
+    delta = part.groupby(group_col, observed=True)[time_col].diff().dt.total_seconds()
+    delta = delta[(delta > 0) & np.isfinite(delta)]
+    if delta.empty:
+        return None
+    return format_step(float(delta.median()))
 
 
 def numeric_describe(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:

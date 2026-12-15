@@ -340,6 +340,97 @@ def class_f1_bar(per_class: dict):
     return _layout(fig, "클래스별 F1")
 
 
+def hdd_failures_by_model(df: pd.DataFrame):
+    if "serial_number" not in df.columns or "model" not in df.columns or "failure" not in df.columns:
+        return empty_fig("모델별 고장에 필요한 열이 없습니다")
+    grouped = df.groupby("serial_number", observed=True)
+    model = grouped["model"].first().astype(str)
+    failed = pd.to_numeric(grouped["failure"].max(), errors="coerce").fillna(0) > 0
+    tab = pd.DataFrame({"model": model.to_numpy(), "failed": failed.to_numpy()})
+    summary = (
+        tab.groupby("model", observed=True)
+        .agg(드라이브=("failed", "size"), 고장=("failed", "sum"))
+        .reset_index()
+        .sort_values(["고장", "드라이브"], ascending=False)
+    )
+    fig = px.bar(
+        summary,
+        x="model",
+        y=["드라이브", "고장"],
+        barmode="group",
+        labels={"model": "모델", "value": "대수", "variable": ""},
+    )
+    fig.update_layout(xaxis_tickangle=-30)
+    return _layout(fig, "모델별 드라이브와 고장", height=360)
+
+
+def hdd_smart_before_failure(df: pd.DataFrame, horizon: int = 90, healthy_cap: int = 400):
+    sensors = ("smart_5_raw", "smart_197_raw", "smart_198_raw")
+    needed = ("date", "serial_number", "failure", *sensors)
+    if any(col not in df.columns for col in needed):
+        return empty_fig("SMART 추세에 필요한 열이 없습니다")
+    if "failed_drive" in df.columns:
+        failed_flag = df.groupby("serial_number", observed=True)["failed_drive"].max()
+    else:
+        failed_flag = df.groupby("serial_number", observed=True)["failure"].max()
+    failed_flag = pd.to_numeric(failed_flag, errors="coerce").fillna(0) > 0
+    failed_ids = failed_flag[failed_flag].index
+    healthy_ids = failed_flag[~failed_flag].index.to_numpy()
+    if len(healthy_ids) > healthy_cap:
+        healthy_ids = np.random.default_rng(42).choice(healthy_ids, healthy_cap, replace=False)
+    failed_rows = df.loc[df["serial_number"].isin(failed_ids)]
+    fail_day = failed_rows.loc[pd.to_numeric(failed_rows["failure"], errors="coerce").fillna(0) > 0]
+    fail_day = fail_day.groupby("serial_number", observed=True)["date"].min()
+    missing = [serial for serial in failed_ids if serial not in fail_day.index]
+    if missing:
+        last = failed_rows.loc[failed_rows["serial_number"].isin(missing)].groupby("serial_number", observed=True)["date"].max()
+        fail_day = pd.concat([fail_day, last])
+    healthy_rows = df.loc[df["serial_number"].isin(healthy_ids)]
+    end_day = healthy_rows.groupby("serial_number", observed=True)["date"].max()
+
+    def align(part: pd.DataFrame, anchors: pd.Series, name: str) -> pd.DataFrame:
+        view = part.loc[:, ["serial_number", "date", *sensors]].copy()
+        view["anchor"] = view["serial_number"].map(anchors)
+        view = view.dropna(subset=["anchor"])
+        view["days"] = (view["date"] - view["anchor"]).dt.days
+        view = view[(view["days"] >= -horizon) & (view["days"] <= 0)]
+        melted = view.melt(id_vars=["days"], value_vars=list(sensors), var_name="sensor", value_name="value")
+        melted["hit"] = pd.to_numeric(melted["value"], errors="coerce").fillna(0) > 0
+        med = melted.groupby(["days", "sensor"], observed=True)["hit"].mean().mul(100).reset_index(name="value")
+        med["집단"] = name
+        return med
+
+    if len(failed_ids) == 0 and len(healthy_ids) == 0:
+        return empty_fig("드라이브가 없습니다")
+    pieces = []
+    if len(failed_ids):
+        pieces.append(align(failed_rows, fail_day, "고장 (고장일=0)"))
+    if len(healthy_ids):
+        pieces.append(align(healthy_rows, end_day, "정상 (마지막 날=0)"))
+    med = pd.concat(pieces, ignore_index=True)
+    if med.empty:
+        return empty_fig("추세를 그릴 날이 없습니다")
+    med["센서"] = med["sensor"].map(
+        {
+            "smart_5_raw": "SMART 5 재할당",
+            "smart_197_raw": "SMART 197 보류 섹터",
+            "smart_198_raw": "SMART 198 보정 불가",
+        }
+    )
+    fig = px.line(
+        med,
+        x="days",
+        y="value",
+        color="집단",
+        facet_row="센서",
+        markers=False,
+        labels={"days": "기준일까지 남은 날 (0=기준)", "value": "0보다 큰 비율 (%)", "집단": ""},
+    )
+    fig.update_yaxes(matches=None, range=[0, 100])
+    fig.for_each_annotation(lambda ann: ann.update(text=ann.text.split("=")[-1]))
+    return _layout(fig, "고장 전 SMART 5·197·198 (0 초과 비율)", height=560)
+
+
 def support_bar(y_true, classes):
     y = pd.Series(y_true).astype(str)
     counts = y.value_counts()

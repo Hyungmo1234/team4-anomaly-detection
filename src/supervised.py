@@ -117,7 +117,16 @@ def choose_positive(y) -> object | None:
     return pd.Series(y).value_counts().idxmin()
 
 
-def make_split(n: int, y, times, test_size: float, task: str):
+def make_split(n: int, y, times, test_size: float, task: str, groups=None):
+    if groups is not None and len(pd.unique(np.asarray(groups))) >= 2:
+        from sklearn.model_selection import GroupShuffleSplit
+
+        train, test = next(
+            GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=42).split(
+                np.arange(n), y, np.asarray(groups)
+            )
+        )
+        return train, test, f"그룹 단위 {test_size:.0%} 평가 (같은 그룹은 한쪽에만)"
     if times is not None:
         order = np.argsort(np.asarray(times))
         cut = int(round(n * (1.0 - test_size)))
@@ -397,6 +406,7 @@ def run_supervised(
     task: str | None = None,
     test_size: float = 0.3,
     class_weight: bool = True,
+    group_col: str | None = None,
     threshold: float = 0.5,
     data_key=(),
     on_progress=None,
@@ -414,6 +424,8 @@ def run_supervised(
     keep = np.array(df[target_col].notna().to_numpy(), dtype=bool, copy=True)
     if time_col and time_col in df.columns:
         keep &= pd.to_datetime(df[time_col], errors="coerce").notna().to_numpy()
+    if group_col and group_col in df.columns:
+        keep &= df[group_col].notna().to_numpy()
     row_pos = np.flatnonzero(keep)
     if len(row_pos) < 20:
         raise ValueError("타깃이 있는 행이 20개 미만입니다.")
@@ -421,7 +433,8 @@ def run_supervised(
     X = _matrix(frame, cols)
     y = frame[target_col].to_numpy()
     times = pd.to_datetime(frame[time_col], errors="coerce").to_numpy() if time_col and time_col in frame.columns else None
-    train_pos, test_pos, protocol = make_split(len(frame), y, times, test_size, resolved)
+    groups = frame[group_col].astype(str).to_numpy() if group_col and group_col in frame.columns else None
+    train_pos, test_pos, protocol = make_split(len(frame), y, times, test_size, resolved, groups=groups)
     std = X[train_pos].std(axis=0)
     keep_cols = std > 1e-8
     warnings = []
