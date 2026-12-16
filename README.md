@@ -95,31 +95,23 @@ py -3 -m pip install -r requirements-collector.txt
 collector\run_collector.bat
 ```
 
-직접 실행은 `py -3 collector\server.py --host 0.0.0.0 --port 8000` 입니다. 다른 포트는 `set FLEET_PORT=8000`, 다른 DB 파일은 `set FLEET_DB=D:\fleet\fleet.sqlite` 입니다.
+직접 실행은 `py -3 collector\server.py --host 0.0.0.0 --port 8000` 입니다. 다른 포트는 `set FLEET_PORT=8000`, 다른 DB 파일은 `set FLEET_DB=D:\fleet\fleet.sqlite` 입니다. 수집 서버를 다시 켜면 기존 `data/fleet.sqlite`에 열이 추가됩니다. 이미 쌓인 행은 그대로 두고, 새 열은 비어 있습니다. 예전 에이전트가 보내던 smartctl JSON도 이 버전 수집 서버가 펌웨어, 용량, NVMe 건강 로그까지 읽어 저장합니다.
+
+대시보드를 이 PC에서 다른 사람이 보게 하려면 `run_dashboard.bat` 입니다. `PYTHONUTF8=1`과 함께 `0.0.0.0:8501`에서 이메일 질문 없이 뜹니다. `requirements.txt`는 주석이 ASCII이고, Python 3.11에서는 scikit-learn 1.7.2, 3.12(Cloud)에서는 1.10.0을 설치합니다.
 
 Windows에서 시설 PC (smartmontools 7.x, 기본 경로 `C:\Program Files\smartmontools\bin\smartctl.exe`):
 
-```bat
-set FACILITY=본사
-set FLEET_URL=http://192.168.50.162:8000
-agent\run_agent.bat
-```
+`agent\install_agent_task.bat` 을 더블클릭합니다. 설비 이름과 수집 주소(기본 `http://192.168.50.162:8000`)를 묻고, `agent\agent_config.json`에 저장한 뒤 작업 스케줄러 `HDD-SMART-Agent`를 등록합니다. 로그온할 때와 로그인된 동안 5분마다 `pythonw`/`pyw`로 창 없이 `--once`를 실행합니다. 현재 사용자 작업이라 관리자 권한은 필요 없습니다. 지울 때는 `agent\uninstall_agent_task.bat` 입니다. 설정 파일은 남습니다.
 
-한 번만 보내려면 `py -3 agent\smart_agent.py --once --url http://192.168.50.162:8000 --facility 본사` 입니다. 기본 주기는 5분입니다. 서버가 안 되면 `%USERPROFILE%\.hdd-smart-agent\buffer.jsonl`에 쌓았다가 다음에 다시 보냅니다. 관리자 권한이 없어도 실패를 기록하고 다음 디스크로 넘어갑니다.
+창을 열어 두고 한 번 보내려면 `agent\run_agent.bat` 입니다. 같은 `agent_config.json`을 읽습니다. 환경변수 `FACILITY`, `FLEET_URL`이나 `--facility`, `--url`이 있으면 그 값이 우선입니다. 서버가 안 되면 `%USERPROFILE%\.hdd-smart-agent\buffer.jsonl`에 쌓였다가 다음에 다시 갑니다. 숨은 실행의 로그는 `%USERPROFILE%\.hdd-smart-agent\agent.log` 입니다. 호스트 정보(OS, 디스크 사용량, 가동 시간)는 에이전트 0.2.0부터 붙습니다. 시설 PC는 에이전트를 다시 받아 `install_agent_task.bat`을 한 번 실행하면 됩니다. 예전 에이전트도 디스크 SMART는 계속 보냅니다.
 
-작업 스케줄러에 5분마다 한 번씩 올리려면, 경로를 이 PC에 맞게 넣어 한 번 실행합니다.
-
-```bat
-schtasks /Create /TN HDD-SMART-Agent /SC MINUTE /MO 5 /TR "py -3 C:\path\to\team4-anomaly-detection\agent\smart_agent.py --once --url http://192.168.50.162:8000 --facility 본사" /F
-```
-
-Linux에서도 같습니다. `python3 agent/smart_agent.py --once --url http://192.168.50.162:8000 --facility 창고` 이고, smartctl은 PATH에 있으면 됩니다.
+Linux에서는 `python3 agent/smart_agent.py --once --url http://192.168.50.162:8000 --facility 창고` 이고, smartctl은 PATH에 있으면 됩니다.
 
 데모 순서: 중앙 PC에서 수집 서버를 띄우고, 시설 PC에서 `--facility`를 다르게 넣어 `--once`로 보낸 뒤 대시보드의 실제 수집 설비에서 설비별로 봅니다. 서버가 없을 때는 그 화면에 시작 방법만 나옵니다. 샘플 비교는 샘플 설비로 들어가 날짜와 설비 A–F를 고르며 정상/주의/위험, 순위, 규칙과 ML을 봅니다.
 
 ## 실행
 
-Streamlit Community Cloud는 이 저장소 `main`을 배포한다. 메인 파일은 루트 `app.py`, 의존성은 `requirements.txt`다. Advanced settings의 Python은 **3.12**다. `scikit-learn` 1.10은 3.12 이상에서만 설치되고, `runtime.txt`에도 `python-3.12`가 있다.
+Streamlit Community Cloud는 이 저장소 `main`을 배포한다. 메인 파일은 루트 `app.py`, 의존성은 `requirements.txt`다. Advanced settings의 Python은 **3.12**다. Cloud는 `scikit-learn` 1.10을 쓰고, Windows Python 3.11은 같은 파일에서 1.7.2를 받습니다. `runtime.txt`는 `python-3.12`입니다.
 
 로컬:
 

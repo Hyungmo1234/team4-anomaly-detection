@@ -7,8 +7,11 @@ Windows 기본 smartctl 경로는 C:\\Program Files\\smartmontools\\bin\\smartct
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
 import os
+import platform
+import shutil
 import socket
 import subprocess
 import sys
@@ -21,12 +24,59 @@ from pathlib import Path
 from parse_smart import parse_scan_line
 
 DEFAULT_SMARTCTL = r"C:\Program Files\smartmontools\bin\smartctl.exe"
+DEFAULT_URL = "http://192.168.50.162:8000"
+DEFAULT_FACILITY = "미지정"
 BUFFER_LIMIT = 500
+AGENT_VERSION = "0.2.0"
+CONFIG_NAME = "agent_config.json"
+
+
+def config_path() -> Path:
+    return Path(__file__).resolve().parent / CONFIG_NAME
+
+
+def load_agent_config(path: Path | None = None) -> dict:
+    target = path or config_path()
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def save_agent_config(facility: str, url: str, path: Path | None = None) -> Path:
+    target = path or config_path()
+    payload = {"facility": facility, "url": url}
+    target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return target
+
+
+def resolve_setting(cli: str | None, env_name: str, config_key: str, fallback: str, config: dict | None = None) -> str:
+    if cli:
+        return cli
+    env = os.environ.get(env_name)
+    if env:
+        return env
+    stored = (config if config is not None else load_agent_config()).get(config_key)
+    if isinstance(stored, str) and stored.strip():
+        return stored.strip()
+    return fallback
 
 
 def log(message: str) -> None:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print(f"{stamp} {message}", file=sys.stderr, flush=True)
+    line = f"{stamp} {message}"
+    print(line, file=sys.stderr, flush=True)
+    try:
+        path = Path.home() / ".hdd-smart-agent" / "agent.log"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists() and path.stat().st_size > 200_000:
+            tail = path.read_text(encoding="utf-8", errors="replace")[-100_000:]
+            path.write_text(tail, encoding="utf-8")
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+    except OSError:
+        return
 
 
 def resolve_smartctl(explicit: str | None) -> str:
@@ -125,6 +175,42 @@ def read_device(smartctl: str, device: str, dtype: str | None) -> dict | None:
     return payload
 
 
+def uptime_seconds() -> float | None:
+    if os.name == "nt":
+        try:
+            return float(ctypes.windll.kernel32.GetTickCount64()) / 1000.0
+        except (AttributeError, OSError):
+            return None
+    try:
+        return float(Path("/proc/uptime").read_text(encoding="utf-8").split()[0])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def disk_usage_rows() -> list[dict]:
+    paths = [f"{letter}:\\" for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"] if os.name == "nt" else ["/"]
+    rows = []
+    for path in paths:
+        try:
+            usage = shutil.disk_usage(path)
+        except OSError:
+            continue
+        rows.append({"path": path, "total": usage.total, "used": usage.used, "free": usage.free})
+    return rows
+
+
+def host_info(hostname: str) -> dict:
+    return {
+        "hostname": hostname,
+        "os": platform.platform(),
+        "os_version": platform.version(),
+        "python": platform.python_version(),
+        "agent_version": AGENT_VERSION,
+        "uptime_sec": uptime_seconds(),
+        "disks": disk_usage_rows(),
+    }
+
+
 def collect_payload(smartctl: str, hostname: str, facility: str) -> dict:
     devices = []
     try:
@@ -142,6 +228,8 @@ def collect_payload(smartctl: str, hostname: str, facility: str) -> dict:
         "hostname": hostname,
         "facility": facility,
         "collected_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "agent_version": AGENT_VERSION,
+        "host": host_info(hostname),
         "devices": devices,
     }
 
@@ -197,14 +285,17 @@ def run_once(args: argparse.Namespace) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="SMART를 중앙 수집 서버로 보냅니다.")
-    parser.add_argument("--url", default=os.environ.get("FLEET_URL", "http://192.168.50.162:8000"))
-    parser.add_argument("--facility", default=os.environ.get("FACILITY", "미지정"))
+    parser.add_argument("--url", default=None)
+    parser.add_argument("--facility", default=None)
     parser.add_argument("--hostname", default=socket.gethostname())
     parser.add_argument("--smartctl", default=None, help="smartctl 실행 파일. 기본은 Windows 설치 경로 또는 PATH")
     parser.add_argument("--interval", type=float, default=5.0, help="분 단위. 기본 5")
     parser.add_argument("--once", action="store_true", help="한 번만 보내고 끝냅니다.")
     parser.add_argument("--buffer", default=None, help="서버가 안 될 때 쌓아 두는 jsonl")
     args = parser.parse_args(argv)
+    stored = load_agent_config()
+    args.url = resolve_setting(args.url, "FLEET_URL", "url", DEFAULT_URL, stored)
+    args.facility = resolve_setting(args.facility, "FACILITY", "facility", DEFAULT_FACILITY, stored)
     if args.interval <= 0:
         parser.error("--interval 은 0보다 커야 합니다.")
     log(f"호스트 {args.hostname}, 설비 {args.facility}, 서버 {args.url}, smartctl {resolve_smartctl(args.smartctl)}")

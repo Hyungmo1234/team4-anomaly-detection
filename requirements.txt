@@ -2,10 +2,12 @@ streamlit==1.68.0
 pandas==2.2.3
 numpy==2.1.3
 scipy==1.15.3
-scikit-learn==1.10.0
+# 1.10 needs Python >= 3.12 (Streamlit Cloud). Python 3.11 uses 1.7.2.
+scikit-learn==1.10.0 ; python_version >= "3.12"
+scikit-learn==1.7.2 ; python_version < "3.12"
 pyarrow==16.1.0
 plotly==7.2.0
 lightgbm==4.6.0
-# Linux x86_64는 nvidia-nccl이 붙지 않는 작은 휠을 쓴다.
+# Linux x86_64: smaller wheel without the nvidia-nccl dependency.
 xgboost==2.1.4 ; platform_system != "Linux" or platform_machine == "aarch64"
 xgboost @ https://files.pythonhosted.org/packages/f8/6a/41956f91ab984f2fa44529b2551d825a20d33807eba051a60d06ede2a87c/xgboost-2.1.4-py3-none-manylinux2014_x86_64.whl ; platform_system == "Linux" and platform_machine != "aarch64"

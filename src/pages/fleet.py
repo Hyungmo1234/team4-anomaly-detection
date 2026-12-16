@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-import json
-import urllib.error
-import urllib.request
-
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -19,7 +15,6 @@ from src.fleet_model import (
     level_counts,
     load_monitor_frame,
     ml_level,
-    nvme_status,
     rows_for_facility,
     rule_reason,
 )
@@ -36,91 +31,10 @@ def _fitted():
     return fit_fleet(load_monitor_frame())
 
 
-def _get_json(url: str, timeout: float = 2.5) -> dict | None:
-    request = urllib.request.Request(url)
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
-        return None
-    return payload if isinstance(payload, dict) else None
+def _render_live(url: str, warn: float, danger: float) -> None:
+    from src.pages.fleet_live import render_collected
 
-
-def _live_table(devices: list[dict], warn: float, danger: float, model) -> pd.DataFrame:
-    rows = []
-    sata_index = []
-    sata_rows = []
-    for device in devices:
-        protocol = device.get("protocol") or "unknown"
-        base = {
-            "장치": device.get("device_id"),
-            "설비": device.get("facility") or "미지정",
-            "PC": device.get("hostname") or "",
-            "모델": device.get("model") or "",
-            "시리얼": device.get("serial") or "",
-            "종류": protocol,
-            "수신": device.get("collected_at") or "",
-        }
-        if protocol == "nvme":
-            level, reason = nvme_status(device)
-            base.update(
-                {
-                    "ML 등급": "모델 대상 아님(NVMe)",
-                    "ML 확률": None,
-                    "이상 점수": None,
-                    "규칙": level,
-                    "이유": reason or "NVMe 규칙",
-                }
-            )
-            rows.append(base)
-            continue
-        sata_index.append(len(rows))
-        sata_rows.append(device)
-        rows.append(base)
-    if sata_rows:
-        frame = pd.DataFrame(sata_rows)
-        frame["serial_number"] = frame.get("serial", pd.Series(dtype=str)).fillna("").astype(str)
-        frame["date"] = pd.Timestamp("1970-01-01")
-        scores = model.score_frame(frame)
-        for offset, (pos, score) in enumerate(zip(sata_index, scores.itertuples(index=False))):
-            device = sata_rows[offset]
-            level = ml_level(float(score.ml_prob), warn, danger)
-            reason = rule_reason(pd.Series(device), TEMP_LIMIT_C)
-            rows[pos].update(
-                {
-                    "ML 등급": level,
-                    "ML 확률": round(float(score.ml_prob), 3),
-                    "이상 점수": round(float(score.anomaly_score), 3),
-                    "규칙": "주의" if reason else "정상",
-                    "이유": reason,
-                }
-            )
-    return pd.DataFrame(rows)
-
-
-def _guide(title: str, db_path: str | None = None) -> None:
-    where = db_path or f"저장소의 {DB_REL}"
-    st.warning(title)
-    st.markdown(
-        f"""
-수집 기록은 SQLite 파일 `{where}` 에 쌓입니다. 다른 위치는 중앙 PC에서 `set FLEET_DB=D:\\fleet\\fleet.sqlite` 또는 `py -3 collector\\server.py --db D:\\fleet\\fleet.sqlite` 입니다.
-
-중앙 PC:
-
-```bat
-py -3 -m pip install -r requirements-collector.txt
-py -3 collector\\server.py --host 0.0.0.0 --port 8000
-```
-
-시설 PC (설비 이름은 에이전트가 보냅니다):
-
-```bat
-py -3 agent\\smart_agent.py --once --url http://192.168.50.162:8000 --facility 본사
-```
-
-샘플 설비는 위의 **{SAMPLE_SET}** 에서 따로 엽니다. 파일은 `{SAMPLE_REL}` 입니다.
-"""
-    )
+    render_collected(url, warn, danger)
 
 
 def _pick_facility(names: list[str], key: str) -> str:
@@ -129,91 +43,6 @@ def _pick_facility(names: list[str], key: str) -> str:
     if current not in options:
         st.session_state[key] = "전체"
     return st.selectbox("설비", options, key=key)
-
-
-def _render_live(url: str, warn: float, danger: float) -> None:
-    health = _get_json(url.rstrip("/") + "/health")
-    if not health or not health.get("ok"):
-        _guide(f"수집 서버에 연결하지 못했습니다 ({url}). 이 화면에는 샘플 디스크를 넣지 않습니다.")
-        return
-    db_path = str(health.get("db_path") or f"저장소의 {DB_REL}")
-    st.caption(f"이 서버의 SQLite: {db_path}")
-    payload = _get_json(url.rstrip("/") + "/devices")
-    devices = (payload or {}).get("devices") or []
-    if payload is None:
-        _guide(f"장치 목록을 받지 못했습니다 ({url}). 이 화면에는 샘플 디스크를 넣지 않습니다.", db_path)
-        return
-    if not devices:
-        _guide("수집 서버는 응답했지만 아직 보고가 없습니다.", db_path)
-        return
-    needs_model = any((device.get("protocol") or "") != "nvme" for device in devices)
-    model = None
-    if needs_model:
-        with st.spinner("7일 고장 모델과 고립 숲을 준비합니다."):
-            model, _scored = _fitted()
-    st.caption("실시간 한 점은 7일 차분이 없어 0으로 두고 HDD 모델에 넣습니다. NVMe는 규칙만 봅니다.")
-    table = _live_table(devices, warn, danger, model)
-    names = sorted(table["설비"].dropna().astype(str).unique())
-    facility = _pick_facility(names, "fleet_live_facility")
-    table = rows_for_facility(table, facility, "설비")
-    if facility != "전체":
-        st.caption(f"{facility} 만 보는 중입니다.")
-    counts = table["ML 등급"].value_counts() if "ML 등급" in table.columns else pd.Series(dtype=int)
-    kpi_row(
-        [
-            ("디스크", f"{len(table):,}"),
-            ("ML 주의·위험", f"{int(counts.get('주의', 0) + counts.get('위험', 0)):,}"),
-            ("NVMe", f"{int((table['종류'] == 'nvme').sum()) if '종류' in table else 0:,}"),
-            ("설비", f"{table['설비'].nunique() if len(table) else 0:,}"),
-        ]
-    )
-    if facility == "전체" and not table.empty:
-        summary = (
-            table.groupby("설비")
-            .agg(
-                디스크=("장치", "nunique"),
-                ML주의=("ML 등급", lambda s: int(s.isin(["주의", "위험"]).sum())),
-                규칙주의=("규칙", lambda s: int(s.isin(["주의", "위험"]).sum())),
-            )
-            .reset_index()
-            .sort_values("ML주의", ascending=False)
-        )
-        left, right = st.columns(2)
-        with left:
-            st.dataframe(summary, hide_index=True, width="stretch")
-        with right:
-            fig = px.bar(summary, x="설비", y="ML주의", labels={"ML주의": "ML 주의·위험"})
-            fig.update_layout(title="설비별 ML 주의·위험", height=280, template="plotly_white")
-            plot_fig(fig)
-    st.subheader("위험 순위")
-    ranked = table.sort_values("ML 확률", ascending=False, na_position="last")
-    st.dataframe(ranked, hide_index=True, width="stretch")
-    if ranked.empty:
-        return
-    options = ranked["장치"].astype(str).tolist()
-    if st.session_state.get("fleet_live_pick") not in options:
-        st.session_state["fleet_live_pick"] = options[0]
-    choice = st.selectbox("드라이브", options, key="fleet_live_pick")
-    history = _get_json(url.rstrip("/") + "/history/" + urllib.request.quote(str(choice), safe=""))
-    reports = (history or {}).get("reports") or []
-    if not reports:
-        st.caption("이력이 없습니다.")
-        return
-    hist = pd.DataFrame(reports)
-    hist["받은 시각"] = hist["received_at"]
-    for title, columns in (
-        ("섹터·온도·미디어", ("smart_5_raw", "smart_197_raw", "smart_198_raw", "smart_194_raw", "nvme_temperature", "nvme_media_errors", "nvme_percentage_used")),
-        ("사용 시간", ("smart_9_raw", "nvme_power_on_hours")),
-    ):
-        present = [column for column in columns if column in hist.columns and hist[column].notna().any()]
-        if not present:
-            continue
-        long = hist.melt(id_vars=["받은 시각"], value_vars=present, var_name="항목", value_name="값").dropna(subset=["값"])
-        if long.empty:
-            continue
-        fig = px.line(long, x="받은 시각", y="값", color="항목")
-        fig.update_layout(title=title, height=320, template="plotly_white")
-        plot_fig(fig)
 
 
 def _render_virtual(warn: float, danger: float, model) -> None:

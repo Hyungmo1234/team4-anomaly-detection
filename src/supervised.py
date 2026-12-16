@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import inspect
 import time
 from dataclasses import dataclass, field
 
@@ -190,8 +191,11 @@ def build_estimator(spec, params: dict, ytr, class_weight: bool, seed: int = 42)
     if key == "dummy":
         return DummyClassifier(strategy=params.get("strategy", "most_frequent"), random_state=seed)
     if key == "logreg":
-        # sklearn 1.10은 C 대신 alpha(=1/C)를 받는다. 화면의 C는 그대로 둔다.
-        return LogisticRegression(alpha=1.0 / float(params["C"]), max_iter=800, random_state=seed, **cw)
+        # sklearn 1.10은 alpha(=1/C)를 받고, 3.11용 1.7은 C를 받는다. 화면의 C는 그대로 둔다.
+        common = dict(max_iter=800, random_state=seed, **cw)
+        if "alpha" in inspect.signature(LogisticRegression.__init__).parameters:
+            return LogisticRegression(alpha=1.0 / float(params["C"]), **common)
+        return LogisticRegression(C=float(params["C"]), **common)
     if key == "knn":
         return KNeighborsClassifier(n_neighbors=int(params["n_neighbors"]))
     if key == "tree":

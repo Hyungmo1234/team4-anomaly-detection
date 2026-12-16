@@ -27,6 +27,35 @@ NVME_COLUMNS = [
     "nvme_unsafe_shutdowns",
     "nvme_critical_warning",
 ]
+REAL_EXTRA = [
+    "capacity_bytes",
+    "rotation_rate",
+    "error_log_count",
+    "self_test_count",
+    "host_uptime_sec",
+    "nvme_warning_temp_time",
+    "nvme_critical_comp_time",
+    "nvme_data_units_read",
+    "nvme_data_units_written",
+    "nvme_data_read_tb",
+    "nvme_data_written_tb",
+    "nvme_host_reads",
+    "nvme_host_writes",
+    "nvme_controller_busy_time",
+    "nvme_power_cycles",
+]
+TEXT_EXTRA = [
+    "firmware",
+    "interface",
+    "form_factor",
+    "media_kind",
+    "smart_status",
+    "smartctl_version",
+    "attributes_json",
+    "host_json",
+    "nvme_temperature_sensors",
+    "agent_version",
+]
 
 
 def utc_now() -> str:
@@ -52,10 +81,18 @@ def init_db(conn: sqlite3.Connection) -> None:
         "protocol TEXT",
         "model TEXT",
         "serial TEXT",
-        *[f"{name} REAL" for name in RAW_COLUMNS + NVME_COLUMNS],
+        *[f"{name} REAL" for name in RAW_COLUMNS + NVME_COLUMNS + REAL_EXTRA],
+        *[f"{name} TEXT" for name in TEXT_EXTRA],
         "raw_json TEXT NOT NULL",
     ]
     conn.execute(f"CREATE TABLE IF NOT EXISTS reports ({', '.join(columns)})")
+    have = {row[1] for row in conn.execute("PRAGMA table_info(reports)")}
+    for name in REAL_EXTRA:
+        if name not in have:
+            conn.execute(f"ALTER TABLE reports ADD COLUMN {name} REAL")
+    for name in TEXT_EXTRA:
+        if name not in have:
+            conn.execute(f"ALTER TABLE reports ADD COLUMN {name} TEXT")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_reports_device ON reports(device_id, id)")
     conn.commit()
 
@@ -67,8 +104,20 @@ def device_identity(hostname: str, record: dict) -> str:
     return f"{hostname}|{key}"
 
 
-def insert_report(conn: sqlite3.Connection, hostname: str, facility: str, collected_at: str, record: dict, raw: dict) -> str:
+def _loads(text: str | None, fallback):
+    if not text:
+        return fallback
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        return fallback
+    return parsed
+
+
+def insert_report(conn: sqlite3.Connection, hostname: str, facility: str, collected_at: str, record: dict, raw: dict, host: dict | None = None) -> str:
+    host = host or {}
     device_id = device_identity(hostname, record)
+    attributes = list((record.get("attributes") or {}).values())
     values = {
         "received_at": utc_now(),
         "collected_at": collected_at,
@@ -80,8 +129,23 @@ def insert_report(conn: sqlite3.Connection, hostname: str, facility: str, collec
         "model": record.get("model") or "",
         "serial": record.get("serial") or "",
         "raw_json": json.dumps(raw, ensure_ascii=False),
+        "firmware": record.get("firmware") or "",
+        "interface": record.get("interface") or "",
+        "form_factor": record.get("form_factor") or "",
+        "media_kind": record.get("media_kind") or "",
+        "smart_status": record.get("smart_status") or "",
+        "smartctl_version": record.get("smartctl_version") or "",
+        "attributes_json": json.dumps(attributes, ensure_ascii=False),
+        "host_json": json.dumps(host, ensure_ascii=False),
+        "nvme_temperature_sensors": json.dumps(record.get("nvme_temperature_sensors") or [], ensure_ascii=False),
+        "agent_version": str(host.get("agent_version") or ""),
+        "capacity_bytes": record.get("capacity_bytes"),
+        "rotation_rate": record.get("rotation_rate"),
+        "error_log_count": record.get("error_log_count"),
+        "self_test_count": record.get("self_test_count"),
+        "host_uptime_sec": host.get("uptime_sec"),
     }
-    for name in RAW_COLUMNS + NVME_COLUMNS:
+    for name in RAW_COLUMNS + NVME_COLUMNS + [item for item in REAL_EXTRA if item not in values]:
         values[name] = record.get(name)
     columns = list(values)
     placeholders = ",".join("?" for _ in columns)
@@ -104,8 +168,13 @@ def public_row(row: sqlite3.Row, include_raw: bool = False) -> dict:
         "collected_at": row["collected_at"],
         "received_at": row["received_at"],
     }
-    for name in RAW_COLUMNS + NVME_COLUMNS:
+    for name in RAW_COLUMNS + NVME_COLUMNS + REAL_EXTRA + TEXT_EXTRA:
+        if name in ("attributes_json", "host_json", "nvme_temperature_sensors"):
+            continue
         item[name] = row[name]
+    item["attributes"] = _loads(row["attributes_json"], [])
+    item["host"] = _loads(row["host_json"], {})
+    item["nvme_temperature_sensors"] = _loads(row["nvme_temperature_sensors"], [])
     if include_raw:
         item["raw_json"] = json.loads(row["raw_json"])
     return item
@@ -136,9 +205,14 @@ def create_app(db_path: str | None = None) -> FastAPI:
             raise HTTPException(status_code=400, detail="devices 배열이 필요합니다.")
         facility = str(body.get("facility") or "")
         collected_at = str(body.get("collected_at") or utc_now())
+        host = body.get("host") if isinstance(body.get("host"), dict) else {}
+        if body.get("agent_version"):
+            host = dict(host)
+            host.setdefault("agent_version", str(body.get("agent_version")))
         stored = []
         with connect(path) as conn:
             init_db(conn)
+            parsed = []
             for device in devices:
                 if not isinstance(device, dict):
                     continue
@@ -146,7 +220,18 @@ def create_app(db_path: str | None = None) -> FastAPI:
                     record = normalize_smartctl(device)
                 except (TypeError, ValueError) as exc:
                     raise HTTPException(status_code=400, detail=str(exc)) from exc
-                stored.append(insert_report(conn, hostname, facility, collected_at, record, device))
+                parsed.append((record, device))
+            if not parsed:
+                heartbeat = {
+                    "device": "",
+                    "protocol": "agent",
+                    "model": "",
+                    "serial": "__agent__",
+                    "attributes": {},
+                }
+                stored.append(insert_report(conn, hostname, facility, collected_at, heartbeat, {}, host))
+            for record, device in parsed:
+                stored.append(insert_report(conn, hostname, facility, collected_at, record, device, host))
             conn.commit()
         return {"stored": len(stored), "device_ids": stored}
 
