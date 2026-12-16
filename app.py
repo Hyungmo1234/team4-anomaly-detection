@@ -5,7 +5,7 @@ Streamlit Community Cloud 진입점. `streamlit run app.py`
 
 import streamlit as st
 
-from src.pages import anomaly, overview, preprocess, summary, supervised
+from src.pages import anomaly, fleet, overview, preprocess, summary, supervised
 from src.ui_shell import inject_css, render_sidebar
 
 st.set_page_config(
@@ -19,6 +19,7 @@ render_sidebar()
 nav = st.navigation(
     [
         st.Page(overview.render, title="SMART 데이터 개요", icon=":material/dataset:", url_path="overview", default=True),
+        st.Page(fleet.render, title="설비 모니터링", icon=":material/monitoring:", url_path="fleet"),
         st.Page(preprocess.render, title="피처 전처리", icon=":material/tune:", url_path="preprocess"),
         st.Page(anomaly.render, title="비지도 이상탐지", icon=":material/query_stats:", url_path="anomaly"),
         st.Page(supervised.render, title="7일 고장 예측", icon=":material/model_training:", url_path="supervised"),

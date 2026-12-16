@@ -70,6 +70,49 @@
 - 샘플은 고장 드라이브 전부와 정상 5%라 모집단 비율과 다르다. 화면에서 행을 더 줄여도 드라이브 단위로만 줄인다.
 - 리더보드는 브라우저 세션에만 있다.
 
+## 설비 모니터링
+
+디스크가 있는 PC의 에이전트가 SMART를 중앙 PC로 보내고, 대시보드의 **설비 모니터링**이 모아서 보여 줍니다. 수집과 임계값 경보 자체는 Zabbix의 SMART 템플릿이나 Scrutiny 같은 도구에도 있습니다. 여기서 더하는 것은 Backblaze로 학습한 **7일 고장 확률**, **고립 숲 이상 점수**, 그리고 왜 걸렸는지에 대한 짧은 설명입니다. 새 종류라고 말하지 않습니다.
+
+```text
+시설 PC (agent, smartctl) --POST /report--> 중앙 PC (collector, :8000, SQLite)
+                                                      |
+                                                      +--> Streamlit 설비 모니터링
+```
+
+같은 Wi-Fi에 있으면 됩니다. 중앙 PC `192.168.50.162`의 Windows 방화벽에는 TCP 8000이 이미 열려 있습니다. 주소를 바꾸려면 수집 서버의 `--host`/`--port`와 에이전트의 `--url`을 같게 맞춥니다. 대시보드가 Streamlit Cloud에서 돌 때는 집 PC의 수집 서버에 닿지 않습니다. 그때는 오류로 멈추지 않고, 묶어 둔 Toshiba 2024 Q3 샘플을 날짜별로 재생하는 **가상 설비**로 봅니다. 샘플에는 datacenter/cluster/pod가 없어 시리얼을 설비 A–F로 나눕니다.
+
+가상 재생의 HDD 점수는 샘플 드라이브의 70%로 맞춘 작은 랜덤 포레스트(`fail_within_7d`)와, 정상 구간만 맞춘 고립 숲입니다. 나머지 30%는 평가용이라 조기 경보 예시는 그쪽만 씁니다. 확률은 불균형을 맞춘 점수라 0.64%라는 실제 빈도와 같지 않고, 주의/위험 슬라이더로 오경보를 조절합니다. 규칙 기준은 재할당(5)·보류(197)·보정불가(198)·187이 0보다 크거나 온도가 50°C를 넘는 경우입니다. NVMe는 이 HDD 모델 대상이 아니므로 예비 공간, 사용률, 미디어 오류, 온도만 보고 `모델 대상 아님(NVMe)`라고 적습니다.
+
+Windows에서 중앙 PC:
+
+```bat
+py -3 -m pip install -r requirements-collector.txt
+collector\run_collector.bat
+```
+
+직접 실행은 `py -3 collector\server.py --host 0.0.0.0 --port 8000` 입니다. 다른 포트는 `set FLEET_PORT=8000` 처럼 바꿉니다.
+
+Windows에서 시설 PC (smartmontools 7.x, 기본 경로 `C:\Program Files\smartmontools\bin\smartctl.exe`):
+
+```bat
+set FACILITY=본사
+set FLEET_URL=http://192.168.50.162:8000
+agent\run_agent.bat
+```
+
+한 번만 보내려면 `py -3 agent\smart_agent.py --once --url http://192.168.50.162:8000 --facility 본사` 입니다. 기본 주기는 5분입니다. 서버가 안 되면 `%USERPROFILE%\.hdd-smart-agent\buffer.jsonl`에 쌓았다가 다음에 다시 보냅니다. 관리자 권한이 없어도 실패를 기록하고 다음 디스크로 넘어갑니다.
+
+작업 스케줄러에 5분마다 한 번씩 올리려면, 경로를 이 PC에 맞게 넣어 한 번 실행합니다.
+
+```bat
+schtasks /Create /TN HDD-SMART-Agent /SC MINUTE /MO 5 /TR "py -3 C:\path\to\team4-anomaly-detection\agent\smart_agent.py --once --url http://192.168.50.162:8000 --facility 본사" /F
+```
+
+Linux에서도 같습니다. `python3 agent/smart_agent.py --once --url http://192.168.50.162:8000 --facility 창고` 이고, smartctl은 PATH에 있으면 됩니다.
+
+데모 순서: 중앙 PC에서 수집 서버를 띄우고, 시설 PC에서 `--once`로 한 번 보낸 뒤 대시보드 원천을 실시간 수집으로 바꿉니다. Cloud나 서버가 없을 때는 가상 설비에서 날짜를 넘기며 정상/주의/위험, 설비 요약, 규칙과 ML을 나란히 봅니다.
+
 ## 실행
 
 Streamlit Community Cloud는 이 저장소 `main`을 배포한다. 메인 파일은 루트 `app.py`, 의존성은 `requirements.txt`다. Advanced settings의 Python은 **3.12**다. `scikit-learn` 1.10은 3.12 이상에서만 설치되고, `runtime.txt`에도 `python-3.12`가 있다.
@@ -83,17 +126,22 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+수집 서버만 따로 쓸 때는 `pip install -r requirements-collector.txt` 입니다. Cloud용 `requirements.txt`에는 넣지 않습니다.
+
 처음 화면은 Backblaze 샘플 10만 행이다. 전체를 보려면 사이드바 최대 행 수를 0으로 두고 불러오기를 누른다. shap은 `pip install -r requirements-optional.txt`. 테스트는 `pip install -r requirements-dev.txt` 뒤에 `pytest`.
 
 ## 저장소
 
 ```text
-app.py                 Streamlit 진입점
-requirements.txt       Cloud가 설치하는 의존성
-runtime.txt            python-3.12
-src/                   로딩, 모델, 다섯 페이지
-data/samples/          대시보드에 넣은 gzip 샘플
-scripts/               샘플 받기, 스모크
+app.py                      Streamlit 진입점
+requirements.txt            Cloud가 설치하는 의존성
+requirements-collector.txt  수집 서버용 fastapi, uvicorn
+runtime.txt                 python-3.12
+agent/                      시설 PC용 smartctl 에이전트 (Python 3.10+)
+collector/                  중앙 PC 수집 서버 (기본 0.0.0.0:8000)
+src/                        로딩, 모델, 설비 모니터링을 포함한 페이지
+data/samples/               대시보드에 넣은 gzip 샘플
+scripts/                    샘플 받기, 스모크
 tests/
 ```
 
