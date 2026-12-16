@@ -38,6 +38,13 @@ def facility_name(serial: str) -> str:
     return FACILITIES[zlib.crc32(str(serial).encode("utf-8")) % len(FACILITIES)]
 
 
+def rows_for_facility(frame: pd.DataFrame, facility: str | None, column: str = "facility") -> pd.DataFrame:
+    """전체이면 그대로 두고, 설비 이름이면 그 행만 남깁니다."""
+    if frame.empty or facility is None or facility in ("", "전체"):
+        return frame
+    return frame.loc[frame[column].astype(str) == str(facility)].copy()
+
+
 def load_monitor_frame(max_rows: int = 100_000) -> pd.DataFrame:
     """고장 드라이브를 먼저 남긴 대시보드 샘플. Cloud 1GB에 맞춘 상한."""
     path = preset_path(PRESETS["backblaze"])

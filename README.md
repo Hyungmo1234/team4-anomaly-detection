@@ -80,7 +80,11 @@
                                                       +--> Streamlit 설비 모니터링
 ```
 
-같은 Wi-Fi에 있으면 됩니다. 중앙 PC `192.168.50.162`의 Windows 방화벽에는 TCP 8000이 이미 열려 있습니다. 주소를 바꾸려면 수집 서버의 `--host`/`--port`와 에이전트의 `--url`을 같게 맞춥니다. 대시보드가 Streamlit Cloud에서 돌 때는 집 PC의 수집 서버에 닿지 않습니다. 그때는 오류로 멈추지 않고, 묶어 둔 Toshiba 2024 Q3 샘플을 날짜별로 재생하는 **가상 설비**로 봅니다. 샘플에는 datacenter/cluster/pod가 없어 시리얼을 설비 A–F로 나눕니다.
+화면 맨 위에서 **실제 수집 설비**와 **샘플 설비(Backblaze 재생)** 를 고릅니다. 두 셋은 한 화면에 같이 나오지 않고, 셋 안에서는 설비 하나 또는 전체를 고릅니다. 수집 서버에 닿지 않으면 실제 수집 화면은 실행 방법만 보여 주고 샘플 디스크는 넣지 않습니다. 샘플은 샘플 셋으로 들어가 따로 봅니다.
+
+같은 Wi-Fi에 있으면 됩니다. 중앙 PC `192.168.50.162`의 Windows 방화벽에는 TCP 8000이 이미 열려 있습니다. 주소를 바꾸려면 수집 서버의 `--host`/`--port`와 에이전트의 `--url`을 같게 맞춥니다. 대시보드가 Streamlit Cloud에서 돌 때는 집 PC의 수집 서버에 닿지 않습니다.
+
+수집 기록은 SQLite입니다. 기본 파일은 저장소의 `data/fleet.sqlite` 이고, `GET /health`의 `db_path`가 서버가 실제로 쓰는 경로입니다. 바꾸려면 `set FLEET_DB=D:\fleet\fleet.sqlite` 또는 `py -3 collector\server.py --db D:\fleet\fleet.sqlite` 입니다. 샘플 재생이 읽는 파일은 `data/samples/toshiba_q3_2024_dashboard_sample.csv.gz` 입니다. 전체 69열 parquet는 릴리스의 [toshiba_q3_2024.parquet](https://github.com/Hyungmo1234/team4-anomaly-detection/releases/download/data-backblaze-toshiba-q3-2024/toshiba_q3_2024.parquet) 이고, 이 페이지는 그 파일을 읽지 않습니다. 샘플에는 datacenter/cluster/pod가 없어 시리얼을 설비 A–F로 나눕니다.
 
 가상 재생의 HDD 점수는 샘플 드라이브의 70%로 맞춘 작은 랜덤 포레스트(`fail_within_7d`)와, 정상 구간만 맞춘 고립 숲입니다. 나머지 30%는 평가용이라 조기 경보 예시는 그쪽만 씁니다. 확률은 불균형을 맞춘 점수라 0.64%라는 실제 빈도와 같지 않고, 주의/위험 슬라이더로 오경보를 조절합니다. 규칙 기준은 재할당(5)·보류(197)·보정불가(198)·187이 0보다 크거나 온도가 50°C를 넘는 경우입니다. NVMe는 이 HDD 모델 대상이 아니므로 예비 공간, 사용률, 미디어 오류, 온도만 보고 `모델 대상 아님(NVMe)`라고 적습니다.
 
@@ -91,7 +95,7 @@ py -3 -m pip install -r requirements-collector.txt
 collector\run_collector.bat
 ```
 
-직접 실행은 `py -3 collector\server.py --host 0.0.0.0 --port 8000` 입니다. 다른 포트는 `set FLEET_PORT=8000` 처럼 바꿉니다.
+직접 실행은 `py -3 collector\server.py --host 0.0.0.0 --port 8000` 입니다. 다른 포트는 `set FLEET_PORT=8000`, 다른 DB 파일은 `set FLEET_DB=D:\fleet\fleet.sqlite` 입니다.
 
 Windows에서 시설 PC (smartmontools 7.x, 기본 경로 `C:\Program Files\smartmontools\bin\smartctl.exe`):
 
@@ -111,7 +115,7 @@ schtasks /Create /TN HDD-SMART-Agent /SC MINUTE /MO 5 /TR "py -3 C:\path\to\team
 
 Linux에서도 같습니다. `python3 agent/smart_agent.py --once --url http://192.168.50.162:8000 --facility 창고` 이고, smartctl은 PATH에 있으면 됩니다.
 
-데모 순서: 중앙 PC에서 수집 서버를 띄우고, 시설 PC에서 `--once`로 한 번 보낸 뒤 대시보드 원천을 실시간 수집으로 바꿉니다. Cloud나 서버가 없을 때는 가상 설비에서 날짜를 넘기며 정상/주의/위험, 설비 요약, 규칙과 ML을 나란히 봅니다.
+데모 순서: 중앙 PC에서 수집 서버를 띄우고, 시설 PC에서 `--facility`를 다르게 넣어 `--once`로 보낸 뒤 대시보드의 실제 수집 설비에서 설비별로 봅니다. 서버가 없을 때는 그 화면에 시작 방법만 나옵니다. 샘플 비교는 샘플 설비로 들어가 날짜와 설비 A–F를 고르며 정상/주의/위험, 순위, 규칙과 ML을 봅니다.
 
 ## 실행
 

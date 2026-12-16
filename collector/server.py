@@ -111,8 +111,12 @@ def public_row(row: sqlite3.Row, include_raw: bool = False) -> dict:
     return item
 
 
+def default_db_path() -> str:
+    return os.environ.get("FLEET_DB", str(ROOT / "data" / "fleet.sqlite"))
+
+
 def create_app(db_path: str | None = None) -> FastAPI:
-    path = db_path or os.environ.get("FLEET_DB", str(ROOT / "data" / "fleet.sqlite"))
+    path = db_path or default_db_path()
     app = FastAPI(title="HDD SMART collector")
     app.state.db_path = path
     with connect(path) as conn:
@@ -120,7 +124,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True}
+        return {"ok": True, "db_path": path}
 
     @app.post("/report")
     def report(body: dict) -> dict:
@@ -185,7 +189,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="SMART 수집 서버")
     parser.add_argument("--host", default=os.environ.get("FLEET_HOST", "0.0.0.0"))
     parser.add_argument("--port", type=int, default=int(os.environ.get("FLEET_PORT", "8000")))
-    parser.add_argument("--db", default=os.environ.get("FLEET_DB", str(ROOT / "data" / "fleet.sqlite")))
+    parser.add_argument("--db", default=default_db_path())
     args = parser.parse_args()
     uvicorn.run(create_app(args.db), host=args.host, port=args.port)
 

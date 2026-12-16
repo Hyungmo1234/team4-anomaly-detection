@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "agent"))
 from parse_smart import device_protocol, normalize_smartctl, parse_scan_line  # noqa: E402
 from smart_agent import read_buffer, write_buffer  # noqa: E402
 
-from src.fleet_model import facility_name, nvme_status, rule_flag  # noqa: E402
+from src.fleet_model import facility_name, nvme_status, rows_for_facility, rule_flag  # noqa: E402
 
 NVME = {
     "device": {"name": "/dev/nvme0", "type": "nvme", "protocol": "NVMe"},
@@ -115,6 +115,22 @@ def test_facility_buckets_are_stable():
     assert facility_name("ABC").startswith("설비 ")
 
 
+def test_db_path_follows_env(monkeypatch, tmp_path):
+    from collector.server import default_db_path
+
+    target = tmp_path / "env.sqlite"
+    monkeypatch.setenv("FLEET_DB", str(target))
+    assert default_db_path() == str(target)
+
+
+def test_rows_for_facility_keeps_one_set():
+    frame = pd.DataFrame({"facility": ["설비 A", "설비 B", "본사"], "serial": [1, 2, 3]})
+    assert rows_for_facility(frame, "전체")["serial"].tolist() == [1, 2, 3]
+    assert rows_for_facility(frame, None)["serial"].tolist() == [1, 2, 3]
+    assert rows_for_facility(frame, "본사")["serial"].tolist() == [3]
+    assert rows_for_facility(frame, "없는 설비").empty
+
+
 def test_collector_report_devices_and_history(tmp_path):
     from fastapi.testclient import TestClient
 
@@ -123,7 +139,9 @@ def test_collector_report_devices_and_history(tmp_path):
     client = TestClient(create_app(str(tmp_path / "fleet.sqlite")))
     health = client.get("/health")
     assert health.status_code == 200
-    assert health.json()["ok"] is True
+    body = health.json()
+    assert body["ok"] is True
+    assert body["db_path"] == str(tmp_path / "fleet.sqlite")
     missing = client.post("/report", json={"devices": []})
     assert missing.status_code == 400
     body = {
@@ -135,8 +153,16 @@ def test_collector_report_devices_and_history(tmp_path):
     stored = client.post("/report", json=body)
     assert stored.status_code == 200
     assert stored.json()["stored"] == 2
+    other = {
+        "hostname": "pc-2",
+        "facility": "본사",
+        "collected_at": "2026-12-16T00:00:00Z",
+        "devices": [SATA],
+    }
+    assert client.post("/report", json=other).status_code == 200
     devices = client.get("/devices").json()["devices"]
-    assert len(devices) == 2
+    assert len(devices) == 3
+    assert {item["facility"] for item in devices} == {"설비 A", "본사"}
     by_serial = {item["serial"]: item for item in devices}
     assert by_serial["TOS-TEST-1"]["smart_197_raw"] == 2
     assert by_serial["TOS-TEST-1"]["protocol"] == "sata"
