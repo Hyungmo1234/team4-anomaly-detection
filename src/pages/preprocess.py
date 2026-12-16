@@ -117,7 +117,9 @@ def render() -> None:
         st.session_state.pp_roll_cols = []
         st.session_state.pp_dup = False
 
-    st.title("전처리")
+    st.title("피처 전처리")
+    if preset is not None and preset.id == "backblaze":
+        st.caption("결측을 채운 뒤, 드라이브별 7일 차분이나 구간 통계를 여기에 더할 수 있습니다. SMART raw가 기본 피처입니다.")
     processed = st.session_state.get("processed_df")
     before_miss = int(raw.isna().sum().sum())
     after = processed if processed is not None else raw

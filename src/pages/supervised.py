@@ -56,7 +56,9 @@ def render() -> None:
     base = st.session_state.processed_df if st.session_state.get("processed_df") is not None else st.session_state.raw_df
     profile = st.session_state.profile
     preset = get_preset(st.session_state.get("preset_id"))
-    st.title("지도학습")
+    st.title("7일 고장 예측")
+    if preset is not None and preset.id == "backblaze":
+        st.caption("기본 타깃은 fail_within_7d입니다. 랜덤 포레스트와 XGBoost를 포함해 분류 모델을 비교합니다.")
     time_col = profile.get("time_col")
     ban = set(profile.get("id_cols") or [])
     if time_col:

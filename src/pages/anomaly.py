@@ -91,6 +91,8 @@ def render() -> None:
     profile = st.session_state.profile
     preset = get_preset(st.session_state.get("preset_id"))
     st.title("비지도 이상탐지")
+    if preset is not None and preset.id == "backblaze":
+        st.caption("고립 숲 등 비지도 점수를 fail_within_7d와 비교합니다. 같은 드라이브는 학습과 평가에 나뉘지 않습니다.")
     if filled:
         st.caption("수치 결측을 중앙값으로 채운 표를 학습합니다. 전처리 화면에서 적용하면 그 설정이 우선입니다.")
     st.caption("거리·밀도 모델은 학습 구간만으로 다시 표준화합니다. 전처리에서 스케일해도 방향은 대체로 같습니다.")

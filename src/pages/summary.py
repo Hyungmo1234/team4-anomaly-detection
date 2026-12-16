@@ -41,7 +41,8 @@ def _best_anomaly(batch):
 def render() -> None:
     df = require_df()
     profile = st.session_state.profile
-    st.title("결과 요약")
+    st.title("모델 비교")
+    st.caption("비지도 이상 점수와 7일 고장 분류를 같은 세션에서 비교합니다. PR-AUC와 재현율을 먼저 봅니다.")
     anomaly = st.session_state.get("anomaly_batch")
     supervised = st.session_state.get("supervised_batch")
     board = st.session_state.get("leaderboard") or []

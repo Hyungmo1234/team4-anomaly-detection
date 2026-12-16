@@ -109,6 +109,20 @@ def test_overview_charts():
     assert within_group_step(_frame(), "date", "serial_number") == "1.0일"
 
 
+def test_hdd_is_the_default_sample():
+    from src.ui_shell import DEFAULT_MAX_ROWS, DEFAULT_PRESET_ID, load_preset_cached
+
+    assert DEFAULT_PRESET_ID == "backblaze"
+    assert DEFAULT_MAX_ROWS == 100_000
+    assert next(iter(PRESETS)) == "backblaze"
+    assert PRESETS["backblaze"].name == "Backblaze HDD (Toshiba, 2024 Q3)"
+    df, note = load_preset_cached(DEFAULT_PRESET_ID, DEFAULT_MAX_ROWS)
+    assert len(df) <= DEFAULT_MAX_ROWS
+    assert "드라이브" in note
+    failed = df.groupby("serial_number", observed=True)["failure"].max()
+    assert int((pd.to_numeric(failed, errors="coerce").fillna(0) > 0).sum()) == 364
+
+
 def test_backblaze_file_contract():
     path = SAMPLE_DIR / "toshiba_q3_2024_dashboard_sample.csv.gz"
     assert path.exists()

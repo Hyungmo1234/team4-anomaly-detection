@@ -25,7 +25,11 @@ def render() -> None:
     profile = st.session_state.profile
     preset = get_preset(st.session_state.get("preset_id"))
     kind = "전처리된 표" if st.session_state.get("processed_df") is not None else "원본"
-    st.title("데이터 개요")
+    st.title("SMART 데이터 개요")
+    if preset is not None and preset.id == "backblaze":
+        st.caption("하루 한 행은 드라이브 하나의 SMART 스냅샷입니다. 목표는 7일 안 고장입니다.")
+    else:
+        st.caption("추가 샘플입니다. 본 과제는 Backblaze Toshiba SMART입니다.")
     st.caption(f"{st.session_state.get('source_name')} · {kind}")
     tmin = fmt_time(profile.get("time_min"))
     tmax = fmt_time(profile.get("time_max"))

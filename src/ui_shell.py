@@ -10,6 +10,9 @@ from src.metro_labels import looks_like_metro, windows_overlapping
 from src.preprocessing import default_prepare
 from src.presets import PRESETS, get_preset, preset_path
 
+DEFAULT_PRESET_ID = "backblaze"
+DEFAULT_MAX_ROWS = 100_000
+
 RESET_KEYS = (
     "an_features",
     "an_models",
@@ -111,27 +114,30 @@ def set_data(df: pd.DataFrame, name: str, preset_id: str | None, note: str) -> N
 
 
 def render_sidebar() -> None:
-    st.sidebar.markdown("### 설비 이상탐지")
+    st.sidebar.markdown("### HDD SMART 고장 예측")
+    st.sidebar.caption("일별 SMART로 7일 안 고장을 예측합니다.")
     st.sidebar.caption("현대 AI 인사이트 캠퍼스 · 4조")
-    st.sidebar.caption("마감 2026-12-23")
     if "leaderboard" not in st.session_state:
         st.session_state.leaderboard = []
     labels = {preset.name: preset.id for preset in PRESETS.values()}
-    ensure("sb_preset_name", "MetroPT-3 공기압축기")
+    default_name = PRESETS[DEFAULT_PRESET_ID].name
+    ensure("sb_preset_name", default_name)
     if st.session_state.sb_preset_name not in labels:
-        st.session_state.sb_preset_name = "MetroPT-3 공기압축기"
-    ensure("sb_max_rows", 0)
-    st.sidebar.selectbox("예시 데이터", list(labels), key="sb_preset_name")
+        st.session_state.sb_preset_name = default_name
+    ensure("sb_max_rows", DEFAULT_MAX_ROWS)
+    st.sidebar.selectbox("데이터", list(labels), key="sb_preset_name")
     picked = PRESETS.get(labels.get(st.session_state.sb_preset_name, ""))
     if picked is not None and picked.id == "backblaze":
         st.sidebar.caption(
-            "Toshiba 2024 Q3는 435,263행입니다. Community Cloud(1GB)에서는 최대 행 수를 100000 전후로 두세요. "
-            "0이면 전체를 읽습니다. 날짜는 쪼개지 않고, 고장난 드라이브를 먼저 남깁니다."
+            "Toshiba 2024 Q3 샘플은 435,263행입니다. 기본 상한은 100000행이라 Community Cloud(1GB)에 맞습니다. "
+            "0이면 샘플 전체를 읽습니다. 날짜는 쪼개지 않고, 고장난 드라이브를 먼저 남깁니다."
         )
+    else:
+        st.sidebar.caption("추가 샘플입니다. 본 과제는 Backblaze Toshiba SMART입니다.")
     upload = st.sidebar.file_uploader("CSV 업로드", type=["csv"])
     st.sidebar.number_input("최대 행 수 (0=전체)", min_value=0, step=10000, key="sb_max_rows")
     if "raw_df" not in st.session_state:
-        _boot_metro()
+        _boot_default()
     if st.sidebar.button("불러오기", type="primary", width="stretch"):
         _load_from_sidebar(labels, upload)
         st.rerun()
@@ -147,16 +153,17 @@ def render_sidebar() -> None:
     st.sidebar.caption(f"리더보드 {len(board)}개 모델")
 
 
-def _boot_metro() -> None:
+def _boot_default() -> None:
+    preset = PRESETS[DEFAULT_PRESET_ID]
     try:
-        df, note = load_preset_cached("metropt3", 0)
+        df, note = load_preset_cached(DEFAULT_PRESET_ID, DEFAULT_MAX_ROWS)
     except FileNotFoundError:
-        st.sidebar.error("MetroPT-3 샘플이 없습니다. python scripts/download_all.py 를 실행하세요.")
+        st.sidebar.error("Backblaze 샘플이 없습니다. python scripts/download_backblaze.py 를 실행하세요.")
         return
     except Exception as exc:
         st.sidebar.error(f"샘플을 읽지 못했습니다: {exc}")
         return
-    set_data(df, PRESETS["metropt3"].name, "metropt3", note)
+    set_data(df, preset.name, preset.id, note)
 
 
 def _load_from_sidebar(labels: dict, upload) -> None:
