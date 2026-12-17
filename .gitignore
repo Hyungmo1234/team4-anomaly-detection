@@ -13,3 +13,6 @@ agent/buffer.jsonl
 agent/agent_config.json
 *.zip
 .DS_Store
+
+# 언더샘플링 실험용 분기 데이터 (대용량, git 제외)
+data/hgst/

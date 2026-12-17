@@ -1,0 +1,319 @@
+"""
+공통 모듈: 데이터 로딩, 라벨링, 추세 특성, 디스크 단위 매칭, 평가 지표.
+
+라운드 1(01_round1_matched_1to1.py)과 라운드 2(02_round2_easyensemble.py)가
+똑같은 로딩·매칭·평가 규칙을 쓰도록 여기에 모아 둔다.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]                      # 저장소 루트
+DATA_DIR = ROOT / "data" / "hgst"           # 분기별 HGST csv.gz 위치 (git에는 안 올림)
+RESULTS_DIR = HERE / "results"
+
+# ── 데이터 범위 ────────────────────────────────────────────────
+# 학습: 2025 Q2(형모 담당) + 바로 다음 분기 2025 Q3 → HGST 고장 약 400건 확보
+# 검증: 그 다음 분기 2025 Q4 (학습과 기간이 겹치지 않는 '미래' 분기, 실제 비율 그대로)
+TRAIN_QUARTERS = ["2025_Q2", "2025_Q3"]
+VALID_QUARTER = "2025_Q4"
+
+HORIZON = 7          # fail_within_7d: 고장일 포함 7일 전까지를 양성(1)으로 본다
+SEED = 42
+HOLDOUT_FRAC = 0.2   # 학습 분기 디스크 중 20%는 임계값 조정용(실제 비율)으로 떼어 둔다
+
+META = ["date", "serial_number", "model", "failure"]
+# 나이(사용 시간) 계열은 매칭 기준이므로 특성에서 뺀다.
+# → 모델이 '나이'가 아니라 SMART 값의 차이로 고장을 구분하게 하기 위함.
+AGE_COLS = {"smart_9_raw", "smart_9_normalized", "smart_240_raw", "smart_240_normalized"}
+# 7일 변화량(diff7)을 만들 핵심 누적 카운터 (HGST에서 실제로 값이 찍히는 것만 자동 선택)
+TREND_BASE = ["smart_1_raw", "smart_2_raw", "smart_3_raw", "smart_5_raw", "smart_7_raw",
+              "smart_8_raw", "smart_10_raw", "smart_22_raw", "smart_192_raw", "smart_193_raw",
+              "smart_194_raw", "smart_196_raw", "smart_197_raw", "smart_198_raw", "smart_199_raw"]
+# 규칙 기반 비교선: 재할당/보류/교정불가 섹터 중 하나라도 0보다 크면 경보
+RULE_COLS = ["smart_5_raw", "smart_187_raw", "smart_197_raw", "smart_198_raw"]
+
+
+# ── 1. 로딩 ───────────────────────────────────────────────────
+def load_quarters(quarters: list[str]) -> pd.DataFrame:
+    """분기 csv.gz를 읽어 하나로 합친다. 메모리를 아끼려고 SMART 값은 float32."""
+    frames = []
+    for q in quarters:
+        path = DATA_DIR / f"{q}_HGST.csv.gz"
+        head = pd.read_csv(path, nrows=0).columns
+        smart = [c for c in head if c.startswith("smart_")]
+        df = pd.read_csv(path, usecols=META + smart,
+                         dtype={c: "float32" for c in smart} | {"failure": "int8"},
+                         parse_dates=["date"])
+        df["quarter"] = q
+        frames.append(df)
+    df = pd.concat(frames, ignore_index=True)
+    # 같은 디스크·같은 날짜가 중복된 행이 있으면 하나만 남긴다
+    df = df.drop_duplicates(["serial_number", "date"]).sort_values(["serial_number", "date"])
+    df["serial_number"] = df["serial_number"].astype("category")
+    df["model"] = df["model"].astype("category")
+    return df.reset_index(drop=True)
+
+
+# ── 2. 라벨 ───────────────────────────────────────────────────
+def add_labels(df: pd.DataFrame) -> pd.DataFrame:
+    """디스크별 고장일을 찾아 fail_within_7d 라벨을 붙인다.
+
+    - 고장 디스크: failure==1 이 찍힌 날(마지막 관측일)이 고장일.
+    - days_to_failure = 고장일 - 해당 날짜 (정상 디스크는 NaN)
+    - 0 <= days_to_failure < 7 인 날만 1, 나머지는 0.
+    - 고장일 이후에 다시 찍힌 행(드물게 있음)은 버린다.
+    """
+    fail_date = df.loc[df["failure"] == 1].groupby("serial_number", observed=True)["date"].max()
+    df["fail_date"] = df["serial_number"].map(fail_date).astype("datetime64[ns]")
+    days = (df["fail_date"] - df["date"]).dt.days
+    df = df[~(days < 0)].copy()
+    df["days_to_failure"] = days[~(days < 0)].astype("float32")
+    df["fail_within_7d"] = ((df["days_to_failure"] >= 0) & (df["days_to_failure"] < HORIZON)).astype("int8")
+    df["is_failed_drive"] = df["fail_date"].notna()
+    return df
+
+
+# ── 3. 특성 ───────────────────────────────────────────────────
+def pick_features(df: pd.DataFrame) -> list[str]:
+    """학습 분기에서 값이 실제로 있는 SMART 열만 특성으로 고른다.
+    (결측 50% 이상이거나 값이 하나뿐인 열은 정보가 없으므로 제외)"""
+    cols = []
+    for c in df.columns:
+        if not c.startswith("smart_") or c in AGE_COLS:
+            continue
+        s = df[c]
+        if s.isna().mean() < 0.5 and s.nunique(dropna=True) > 1:
+            cols.append(c)
+    return cols
+
+
+def add_trend_features(df: pd.DataFrame, base_cols: list[str]) -> list[str]:
+    """디스크별 7일 변화량(diff7)을 붙인다.
+    고장은 '값이 크다'보다 '최근에 늘고 있다'에서 먼저 드러나는 경우가 많기 때문.
+    (행이 날짜순으로 정렬돼 있다는 전제. 하루 빠진 날이 있으면 근사치)"""
+    g = df.groupby("serial_number", observed=True, sort=False)
+    new = []
+    for c in base_cols:
+        if c not in df.columns:
+            continue
+        df[f"{c}_diff7"] = (df[c] - g[c].shift(7)).astype("float32")
+        new.append(f"{c}_diff7")
+    return new
+
+
+def prepare(quarters: list[str], base_feats: list[str] | None = None):
+    """로딩 → 라벨 → 특성까지 한 번에. base_feats를 주면 그 목록을 그대로 쓴다(검증 분기용)."""
+    df = add_labels(load_quarters(quarters))
+    if base_feats is None:
+        base_feats = pick_features(df)
+    for c in base_feats:                       # 검증 분기에 없는 열은 결측으로
+        if c not in df.columns:
+            df[c] = np.float32(np.nan)
+    # 쓰지 않는 SMART 열은 메모리 절약을 위해 버린다 (나이·규칙 비교선 열은 남김)
+    keep_extra = {"smart_9_raw"} | set(RULE_COLS)
+    drop = [c for c in df.columns if c.startswith("smart_") and c not in base_feats and c not in keep_extra]
+    df = df.drop(columns=drop)
+    trend = add_trend_features(df, [c for c in TREND_BASE if c in base_feats])
+    return df, base_feats, base_feats + trend
+
+
+# ── 모델 ─────────────────────────────────────────────────────
+def make_tree(seed: int = SEED):
+    """트리 모델: LightGBM이 있으면 LightGBM, 없으면 sklearn HistGradientBoosting.
+    트리 모델은 결측(NaN)을 그대로 다루므로 diff7의 앞부분 결측도 문제없다."""
+    try:
+        import lightgbm as lgb
+        return lgb.LGBMClassifier(n_estimators=400, learning_rate=0.03, num_leaves=31,
+                                  min_child_samples=40, subsample=0.8, subsample_freq=1,
+                                  colsample_bytree=0.8, reg_lambda=1.0, random_state=seed,
+                                  verbose=-1), "LightGBM"
+    except ImportError:
+        from sklearn.ensemble import HistGradientBoostingClassifier
+        return HistGradientBoostingClassifier(max_iter=400, learning_rate=0.03, random_state=seed), "HistGradientBoosting"
+
+
+def _signed_log(X):
+    return np.sign(X) * np.log1p(np.abs(X))
+
+
+def make_logreg():
+    """비교선 모델: 로지스틱 회귀. 결측은 0으로 채우고, 값 범위가 큰 카운터는 log 변환 후 표준화."""
+    from sklearn.impute import SimpleImputer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import FunctionTransformer, StandardScaler
+    return make_pipeline(SimpleImputer(strategy="constant", fill_value=0),
+                         FunctionTransformer(_signed_log), StandardScaler(),
+                         LogisticRegression(max_iter=3000))
+
+
+# ── 4. 디스크 단위 매칭 ──────────────────────────────────────────
+def drive_table(df: pd.DataFrame) -> pd.DataFrame:
+    """디스크 1대 = 1행 요약 (모델, 첫/마지막 관측일, 고장 여부, 마지막 나이)."""
+    t = df.groupby("serial_number", observed=True).agg(
+        model=("model", "first"), first_date=("date", "min"), last_date=("date", "max"),
+        failed=("is_failed_drive", "max"), age_last=("smart_9_raw", "last"))
+    return t
+
+
+def match_controls(df: pd.DataFrame, failed_serials, healthy_serials, n_sets: int = 1,
+                   max_date_gap: int = 3, seed: int = SEED) -> list[pd.DataFrame]:
+    """고장 디스크마다 '같은 모델 + 고장 시점 나이가 가장 비슷한' 정상 디스크를 짝짓는다.
+
+    - 비교 시점: 고장 디스크의 고장일 T. 정상 디스크의 T일 나이(smart_9_raw)와
+      고장 디스크의 고장일 나이 차이가 가장 작은 것을 고른다.
+      (T일에 기록이 없으면 ±max_date_gap일 안의 가장 가까운 날로 대신)
+    - 같은 날짜를 기준으로 비교하므로 계절·데이터센터 환경 차이도 같이 맞춰진다.
+    - 복원 없음: 한 번 쓴 정상 디스크는 다른 짝이나 다른 세트에 다시 쓰지 않는다.
+    - n_sets>1 이면 1번 세트=가장 가까운 짝, 2번 세트=그다음 가까운 짝 ... (라운드 2 EasyEnsemble용)
+    - 후보가 적은 모델의 고장 디스크부터 먼저 짝지어 후보가 바닥나는 일을 줄인다.
+    """
+    rng = np.random.default_rng(seed)
+    failed_serials, healthy_serials = set(failed_serials), set(healthy_serials)
+    fr = df[df["serial_number"].isin(failed_serials)]
+    fails = fr.groupby("serial_number", observed=True).agg(
+        model=("model", "first"), start=("date", "min"), fail_date=("fail_date", "first"),
+        age_f=("smart_9_raw", "last")).reset_index()
+    fails["serial_number"] = fails["serial_number"].astype(str)
+    h = df.loc[df["serial_number"].isin(healthy_serials), ["serial_number", "model", "date", "smart_9_raw"]].copy()
+    h["serial_number"] = h["serial_number"].astype(str)
+    h = h.dropna(subset=["smart_9_raw"])
+    h_first = h.groupby("serial_number")["date"].min()
+    h["first_date"] = h["serial_number"].map(h_first)
+    groups = {k: v for k, v in h.groupby(["model", "date"], observed=True)}
+
+    # 후보 수가 적은 모델부터 처리
+    model_cnt = h.groupby("model", observed=True)["serial_number"].nunique()
+    fails["n_cand"] = fails["model"].map(model_cnt).fillna(0)
+    fails = fails.sample(frac=1, random_state=seed).sort_values("n_cand", kind="stable")
+
+    used: set = set()
+    sets = [[] for _ in range(n_sets)]
+    for k in range(n_sets):                      # k번째로 가까운 짝 = k번째 세트
+        for f in fails.itertuples():
+            cand = None
+            for gap in range(max_date_gap + 1):  # T일 → T±1일 → ... 순서로 찾기
+                for d in ([0] if gap == 0 else [-gap, gap]):
+                    key = (f.model, f.fail_date + pd.Timedelta(days=d))
+                    if key in groups:
+                        c = groups[key]
+                        c = c[~c["serial_number"].isin(used)]
+                        # 정상 디스크가 고장 디스크의 관측 시작일(+3일)부터 있어야 같은 길이 비교 가능
+                        c = c[c["first_date"] <= f.start + pd.Timedelta(days=3)]
+                        if len(c):
+                            cand = c if cand is None else pd.concat([cand, c])
+                if cand is not None and len(cand):
+                    break
+            if cand is None or not len(cand) or pd.isna(f.age_f):
+                continue
+            gaps = (cand["smart_9_raw"] - f.age_f).abs().to_numpy()
+            gaps = gaps + rng.uniform(0, 1e-3, len(gaps))   # 동점은 무작위로
+            best = cand.iloc[int(np.nanargmin(gaps))]
+            used.add(best["serial_number"])
+            sets[k].append(dict(failed_serial=f.serial_number, control_serial=best["serial_number"],
+                                model=f.model, start=f.start, fail_date=f.fail_date,
+                                age_failed=float(f.age_f), age_control=float(best["smart_9_raw"]),
+                                age_gap_h=float(abs(best["smart_9_raw"] - f.age_f))))
+    return [pd.DataFrame(s) for s in sets]
+
+
+def build_matched_rows(df: pd.DataFrame, pairs: pd.DataFrame) -> pd.DataFrame:
+    """짝 목록 → 학습 행.
+    고장 디스크는 관측 기간 전체(시작일~고장일)를, 짝지은 정상 디스크는 '같은 기간'의 행을 쓴다.
+    → 두 디스크의 경과를 같은 길이로 통째로 비교하는 셈."""
+    f_rows = df[df["serial_number"].isin(set(pairs["failed_serial"]))]
+    span = pairs.set_index("control_serial")[["start", "fail_date"]]
+    c_rows = df[df["serial_number"].isin(set(pairs["control_serial"]))].copy()
+    key = c_rows["serial_number"].astype(str)
+    s = key.map(span["start"]).astype("datetime64[ns]")
+    e = key.map(span["fail_date"]).astype("datetime64[ns]")
+    c_rows = c_rows[(c_rows["date"] >= s) & (c_rows["date"] <= e)]
+    return pd.concat([f_rows, c_rows], ignore_index=True)
+
+
+def split_drives(df: pd.DataFrame, frac: float = HOLDOUT_FRAC, seed: int = SEED):
+    """학습 분기 디스크를 '학습 풀'과 '임계값 조정용(holdout)'으로 디스크 단위로 나눈다.
+    고장/정상 각각 같은 비율로 떼어 holdout은 실제 고장 비율을 그대로 유지한다."""
+    t = drive_table(df)
+    rng = np.random.default_rng(seed)
+    hold = set()
+    for flag in (True, False):
+        s = t.index[t["failed"] == flag].to_numpy()
+        hold |= set(rng.choice(s, int(round(len(s) * frac)), replace=False))
+    pool = set(t.index) - hold
+    return t, pool, hold
+
+
+# ── 5. 평가 ───────────────────────────────────────────────────
+def tune_threshold(y, score) -> dict:
+    """holdout(실제 비율)에서 임계값 두 가지를 고른다.
+    - best_f1: F1이 가장 높은 임계값 (재현율·정밀도 균형)
+    - fa1: 오탐이 1,000대·일당 1건 이하가 되는 가장 낮은 임계값 (운영 예산 기준)"""
+    p, r, t = precision_recall_curve(y, score)
+    f1 = 2 * p * r / np.clip(p + r, 1e-12, None)
+    i = int(np.nanargmax(f1[:-1]))
+    best_f1 = float(t[i])
+    neg = (np.asarray(y) == 0)
+    n = len(y)
+    fa1 = None
+    for thr in np.unique(np.quantile(score, np.linspace(0.90, 1.0, 2001))):
+        if ((score >= thr) & neg).sum() / n * 1000 <= 1.0:
+            fa1 = float(thr)
+            break
+    return {"best_f1": best_f1, "fa1": fa1 if fa1 is not None else float(np.max(score))}
+
+
+def evaluate(df: pd.DataFrame, score: np.ndarray, thr: float, lead_window: int = 30) -> dict:
+    """실제 비율 데이터에서의 지표. 정확도는 불균형 때문에 쓰지 않는다.
+
+    행(디스크·일) 기준: 재현율, 정밀도, F1, PR-AUC, ROC-AUC,
+                       오탐 = 1,000대·일당 오탐 수 (오탐 행 수 / 전체 행 수 × 1000)
+    디스크 기준: 고장 디스크 중 고장 전 7일 안에 한 번이라도 경보한 비율(drive_recall),
+               정상 디스크 중 한 번이라도 경보가 울린 비율(healthy_drive_alarm_rate),
+               선행 시간 = 고장 전 30일 안에서 처음 경보한 날 ~ 고장일 (일)
+    """
+    y = df["fail_within_7d"].to_numpy()
+    pred = score >= thr
+    tp = int((pred & (y == 1)).sum()); fp = int((pred & (y == 0)).sum()); fn = int((~pred & (y == 1)).sum())
+    out = {
+        "rows": int(len(y)), "pos_rows": int(y.sum()),
+        "drives": int(df["serial_number"].nunique()),
+        "failed_drives": int(df.loc[df["is_failed_drive"], "serial_number"].nunique()),
+        "threshold": float(thr),
+        "recall": tp / max(tp + fn, 1), "precision": tp / max(tp + fp, 1),
+        "pr_auc": float(average_precision_score(y, score)) if y.sum() else None,
+        "roc_auc": float(roc_auc_score(y, score)) if 0 < y.sum() < len(y) else None,
+        "false_alarms_per_1000_drive_days": fp / max(len(y), 1) * 1000,
+        "pos_rate_baseline_pr_auc": float(y.mean()),
+    }
+    out["f1"] = 2 * out["recall"] * out["precision"] / max(out["recall"] + out["precision"], 1e-12)
+    d = pd.DataFrame({"s": df["serial_number"].astype(str).to_numpy(), "pred": pred, "y": y,
+                      "dtf": df["days_to_failure"].to_numpy(), "failed": df["is_failed_drive"].to_numpy()})
+    fd = d[d["failed"]]
+    caught = fd[(fd["y"] == 1) & fd["pred"]]["s"].unique()
+    out["drive_recall_7d"] = len(caught) / max(fd["s"].nunique(), 1)
+    early = fd[fd["pred"] & (fd["dtf"] <= lead_window)].groupby("s")["dtf"].max()
+    out["drive_recall_30d"] = len(early) / max(fd["s"].nunique(), 1)
+    out["lead_time_days_median"] = float(early.median()) if len(early) else None
+    out["lead_time_days_mean"] = float(early.mean()) if len(early) else None
+    hd = d[~d["failed"]]
+    out["healthy_drive_alarm_rate"] = float(hd.groupby("s")["pred"].any().mean()) if len(hd) else None
+    return out
+
+
+def rule_score(df: pd.DataFrame) -> np.ndarray:
+    """규칙 기반 비교선: smart_5/187/197/198 raw 중 하나라도 > 0 이면 1."""
+    cols = [c for c in RULE_COLS if c in df.columns]
+    return (df[cols].fillna(0) > 0).any(axis=1).astype("float32").to_numpy()
+
+
+def save_json(obj, name: str) -> None:
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    (RESULTS_DIR / name).write_text(json.dumps(obj, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
