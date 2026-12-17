@@ -1,9 +1,12 @@
 """FA304 후속: 오경보 304대가 다음 분기(2026 Q1)에 고장 났는지 확인 (results/fa304_drives_h7.csv + data/hgst/2026_Q1_HGST.csv.gz)"""
 import json
+from pathlib import Path
+C_DIR = Path(__file__).resolve().parent   # 스크립트 폴더 기준
+DATA = C_DIR.parents[1] / 'data' / 'hgst'    # 00_prepare_hgst.py가 만든 분기 파일
 import pandas as pd
 fa = pd.read_csv(C_DIR / 'results/fa304_drives_h7.csv', dtype={'serial_number': str}).set_index('serial_number')
-q4 = pd.read_csv('/workspace/team4-gh/data/hgst/2025_Q4_HGST.csv.gz', usecols=['serial_number', 'failure'], dtype={'serial_number': str})
-n = pd.read_csv('/workspace/team4-gh/data/hgst/2026_Q1_HGST.csv.gz', usecols=['date', 'serial_number', 'failure'], parse_dates=['date'], dtype={'serial_number': str})
+q4 = pd.read_csv(DATA / '2025_Q4_HGST.csv.gz', usecols=['serial_number', 'failure'], dtype={'serial_number': str})
+n = pd.read_csv(DATA / '2026_Q1_HGST.csv.gz', usecols=['date', 'serial_number', 'failure'], parse_dates=['date'], dtype={'serial_number': str})
 present = set(n.serial_number)
 fd = n[n.failure == 1].groupby('serial_number').date.max()
 fa['in_2026_q1'] = fa.index.isin(present)
