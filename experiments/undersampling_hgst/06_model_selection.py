@@ -110,6 +110,9 @@ def main():
     ap.add_argument("--merge", nargs="*", default=[])
     # LightGBM 스레드 수 (다른 작업과 CPU를 나눠 쓸 때)
     ap.add_argument("--threads", type=int, default=0)
+    # 목표 디스크 재현율 (예: --target-recall 0.7). 주면 holdout에서 목표 재현율(70%와 80%)을 만족하는 임계값·평활화를 골라
+    # Q4에 고정 적용한 결과를 results/model_selection{tag}_target.csv 에 따로 저장한다.
+    ap.add_argument("--target-recall", type=float, default=None)
     a = ap.parse_args()
     suffix = f"_{a.tag}" if a.tag else ""
     t0 = time.time()
@@ -118,8 +121,16 @@ def main():
     print(f"[commit] {sha}")
 
     # ── 데이터·특성 (H와 무관하게 한 번만) ──
-    tr, base_feats, feats = C.prepare_ext(C.TRAIN_QUARTERS)
-    va, _, _ = C.prepare_ext([C.VALID_QUARTER], base_feats, history=[C.TRAIN_QUARTERS[-1]])
+    if a.features == "teammate_raw":
+        # 팀원 HGST 열 집합: SMART raw만 + 그 열들의 파생 특성 (학습 분기에서 전부 결측·상수인 열은 제외)
+        tr, base_feats, feats, dropped_tm = C.prepare_teammate_raw(C.TRAIN_QUARTERS)
+        va, _, _, _ = C.prepare_teammate_raw([C.VALID_QUARTER], base_feats, history=[C.TRAIN_QUARTERS[-1]])
+        bad = [c for c in feats if c not in base_feats and (tr[c].isna().all() or tr[c].nunique(dropna=True) <= 1)]
+        feats = [c for c in feats if c not in bad]
+        print(f"[features] teammate_raw: {len(feats)}개, 버린 raw 열 {dropped_tm}, 버린 파생 열 {bad}")
+    else:
+        tr, base_feats, feats = C.prepare_ext(C.TRAIN_QUARTERS)
+        va, _, _ = C.prepare_ext([C.VALID_QUARTER], base_feats, history=[C.TRAIN_QUARTERS[-1]])
     # 메모리 절약: 특성·라벨·매칭에 필요한 열만 남긴다
     need = ["serial_number", "model", "date", "fail_date", "days_to_failure", "label", "is_failed_drive",
             "smart_9_raw"] + [f for f in feats if f != "smart_9_raw"]
@@ -138,9 +149,9 @@ def main():
     hold_df = tr[is_hold].reset_index(drop=True)
     tr = tr[~is_hold].reset_index(drop=True)
 
-    results, store = [], {}
+    results, store, target_rows = [], {}, []
 
-    keep = C.load_feature_list(a.features)
+    keep = None if a.features == "teammate_raw" else C.load_feature_list(a.features)
     if keep is not None:
         feats = [f for f in feats if f in keep]
         print(f"[features] {a.features}: {len(feats)}개")
@@ -166,6 +177,40 @@ def main():
                **{f"rows_{a2}": b for a2, b in vm["cm_rows"].items()},
                **{f"drives_{a2}": b for a2, b in vm["cm_drives"].items()},
                "fit_sec": round(time.time() - t1), "commit": sha}
+        if a.target_recall is not None:
+            # ── 목표 재현율 기준: holdout에서 규칙별로 목표(70%, 80%) 재현율이 되는 가장 높은 임계값을 잡고,
+            #    holdout 오탐이 가장 적은 규칙을 고른 뒤 Q4에 그대로 적용한다. Q4-oracle은 참고용.
+            for tgt in sorted({a.target_recall, 0.8}):
+                best_t = None
+                for k2, n2 in C.SMOOTH_RULES:
+                    sh = C.smooth_scores(hold_df, hs, k2, n2)
+                    thr2 = C.threshold_for_drive_recall(hold_df, sh, tgt)
+                    hm2 = C.evaluate(hold_df, hs, thr2, pred=sh >= thr2)
+                    cand = (hm2["false_alarms_per_1000_drive_days"], hm2["cm_drives"]["FP_healthy_alarmed"], k2, n2, thr2, hm2)
+                    if best_t is None or cand[:2] < best_t[:2]:
+                        best_t = cand
+                _, _, k2, n2, thr2, hm2 = best_t
+                sv2 = C.smooth_scores(va, vs, k2, n2)
+                vm2 = C.evaluate(va, vs, thr2, pred=sv2 >= thr2)
+                thr_o = C.threshold_for_drive_recall(va, sv2, tgt)
+                vo = C.evaluate(va, vs, thr_o, pred=sv2 >= thr_o)
+                target_rows.append({"horizon": H, "sampling": sampling, "model": kind, "feature_set": a.features,
+                                    "target_recall": tgt, "rule_k_of_n": f"{k2}/{n2}", "threshold": thr2,
+                                    "holdout_drive_recall_H": hm2["drive_recall_H"],
+                                    "drive_recall_H": vm2["drive_recall_H"],
+                                    "false_alarms_per_1000_drive_days": vm2["false_alarms_per_1000_drive_days"],
+                                    "healthy_alarmed": vm2["cm_drives"]["FP_healthy_alarmed"],
+                                    "pr_auc": vm2["pr_auc"], "lead_time_days_median": vm2["lead_time_days_median"],
+                                    **{f"rows_{x}": y for x, y in vm2["cm_rows"].items()},
+                                    **{f"drives_{x}": y for x, y in vm2["cm_drives"].items()},
+                                    "q4_oracle_threshold": thr_o, "q4_oracle_drive_recall_H": vo["drive_recall_H"],
+                                    "q4_oracle_fa": vo["false_alarms_per_1000_drive_days"],
+                                    "q4_oracle_healthy_alarmed": vo["cm_drives"]["FP_healthy_alarmed"],
+                                    "q4_oracle_lead_time_days_median": vo["lead_time_days_median"],
+                                    "commit": sha})
+                print(f"    target {tgt:.0%}: rule {k2}/{n2} Q4 recall_H={vm2['drive_recall_H']:.3f} "
+                      f"FA={vm2['false_alarms_per_1000_drive_days']:.2f} healthy={vm2['cm_drives']['FP_healthy_alarmed']} "
+                      f"| Q4-oracle FA={vo['false_alarms_per_1000_drive_days']:.2f}", flush=True)
         results.append(row)
         store[(H, sampling, kind)] = (m, k, n, thr, vm)
         print(f"  H={H:<2} {sampling:<4} {kind:<6} rule {k}/{n}  Q4 recall_H={vm['drive_recall_H']:.3f} "
@@ -186,6 +231,9 @@ def main():
                             reverse=True)[0]["sampling"]
             run("rf", best_s, H)
             dropped.append(f"RF H={H}: {', '.join(s for s in SAMPLINGS if s != best_s)} 생략")
+
+    if target_rows:
+        pd.DataFrame(target_rows).to_csv(C.RESULTS_DIR / f"model_selection{suffix}_target.csv", index=False)
 
     # ── 순위 ──
     df = pd.DataFrame(results)

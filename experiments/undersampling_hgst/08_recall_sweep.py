@@ -31,7 +31,9 @@ TARGETS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
 
 def load_q4(meta, exclude_pairs: str | None):
-    if meta.get("feature_set") == "extended":
+    if meta.get("feature_list_name") == "teammate_raw":   # 팀원 raw 열 집합으로 학습한 모델
+        df, _, feats, _ = C.prepare_teammate_raw([C.VALID_QUARTER], meta["base_features"], history=[C.TRAIN_QUARTERS[-1]])
+    elif meta.get("feature_set") == "extended":
         df, _, feats = C.prepare_ext([C.VALID_QUARTER], meta["base_features"], history=[C.TRAIN_QUARTERS[-1]])
     else:
         df, _, feats = C.prepare([C.VALID_QUARTER], meta["base_features"])
@@ -39,6 +41,9 @@ def load_q4(meta, exclude_pairs: str | None):
         p = pd.read_csv(C.RESULTS_DIR / exclude_pairs, dtype=str)
         used = set(p["failed_serial"]) | set(p["control_serial"])
         df = df[~df["serial_number"].astype(str).isin(used)].reset_index(drop=True)
+    # 학습 때 버린 파생 열(팀원 집합의 상수 열 등)이 있으면 메타데이터의 특성 목록을 그대로 쓴다
+    if meta.get("features") and set(meta["features"]) <= set(df.columns):
+        feats = list(meta["features"])
     return df, feats
 
 
@@ -89,11 +94,53 @@ def sweep(name, model_name, exclude_pairs, op_threshold_key):
     return pd.DataFrame(rows), full, n_failed, n_healthy
 
 
+def fixed_points(specs):
+    """학습 분기 holdout에서 정한 목표 재현율 임계값(모델 메타데이터의 thresholds 'recall70_holdout' 등)을
+    Q4에 그대로 적용한 결과. 같은 줄에 Q4에서 직접 목표를 맞춘 임계값(Q4-oracle)도 참고로 적는다."""
+    rows = []
+    for name, mn, ex, _ in specs:
+        meta = json.loads((C.MODELS_DIR / f"{mn}.json").read_text(encoding="utf-8"))
+        fixed = {k: v for k, v in meta.get("thresholds", {}).items() if k.endswith("_holdout") and k.startswith("recall")}
+        if not fixed:
+            continue
+        C.set_horizon(meta.get("horizon_days", 7))
+        model = joblib.load(C.MODELS_DIR / f"{mn}.joblib")
+        df, feats = load_q4(meta, ex)
+        score = C.predict_scores(model, df, feats)
+        sm = meta.get("smoothing")
+        s = C.smooth_scores(df, score, sm["k"], sm["n"]) if sm else score
+        for key, thr in sorted(fixed.items()):
+            m = C.evaluate(df, score, float(thr), pred=s >= float(thr))
+            tgt = int(key[6:8]) / 100
+            to = C.threshold_for_drive_recall(df, s, tgt)
+            mo = C.evaluate(df, score, to, pred=s >= to)
+            rows.append({"model": name, "point": f"fixed:{key}", "threshold": float(thr),
+                         "drive_recall_H": m["drive_recall_H"],
+                         "false_alarms_per_1000_drive_days": m["false_alarms_per_1000_drive_days"],
+                         "healthy_drives_alarmed": m["cm_drives"]["FP_healthy_alarmed"],
+                         "pr_auc": m["pr_auc"], "lead_time_days_median": m["lead_time_days_median"],
+                         "q4_oracle_drive_recall_H": mo["drive_recall_H"],
+                         "q4_oracle_fa": mo["false_alarms_per_1000_drive_days"],
+                         "q4_oracle_healthy_alarmed": mo["cm_drives"]["FP_healthy_alarmed"]})
+    return pd.DataFrame(rows)
+
+
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    # 목표 디스크 재현율 (예: --target-recall 0.7). 주면 그 목표와 80%를 중심으로 보고한다.
+    ap.add_argument("--target-recall", type=float, default=None)
+    # 추가로 볼 저장 모델: 이름=모델파일[:제외할 짝 파일] (예: "teammate LR=target_h7_m10_logreg_teammate_raw")
+    ap.add_argument("--models", nargs="*", default=[])
+    a = ap.parse_args()
     out, fig_data = [], []
     specs = [("1:1 baseline LightGBM", "round1_lgbm_h7", "round1_pairs_h7.csv", "best_f1")]
     if (C.MODELS_DIR / "best_model.json").exists():
         specs.append(("06 best", "best_model", None, "fa1_smoothed"))
+    for spec in a.models:
+        nm, rest = spec.split("=", 1)
+        mn, _, ex = rest.partition(":")
+        specs.append((nm, mn, ex or None, "fa1_smoothed"))
     for name, mn, ex, key in specs:
         r, curve, nf, nh = sweep(name, mn, ex, key)
         out.append(r)
@@ -101,6 +148,15 @@ def main():
         print(f"{name}: Q4 failed drives={nf}, healthy drives={nh}")
     res = pd.concat(out, ignore_index=True)
     res.to_csv(C.RESULTS_DIR / "recall_sweep_h7.csv", index=False)
+    fx = fixed_points(specs)
+    if len(fx):
+        fx.to_csv(C.RESULTS_DIR / "recall_sweep_h7_fixed_holdout.csv", index=False)
+        print("\n[holdout에서 정한 임계값을 Q4에 고정 적용]")
+        print(fx.round(4).to_string(index=False))
+    if a.target_recall is not None:
+        keep = {f"recall>={int(a.target_recall*100)}%", "recall>=80%"}
+        print(f"\n[Q4-oracle 목표 {sorted(keep)}]")
+        print(res[res["point"].isin(keep)].round(4).to_string(index=False))
     fig, ax = plt.subplots(figsize=(7, 5))
     for name, curve in fig_data:
         ax.plot([c[1] for c in curve], [c[0] * 100 for c in curve], label=name)

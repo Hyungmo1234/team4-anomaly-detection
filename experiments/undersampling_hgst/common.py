@@ -508,6 +508,128 @@ def prepare_ext(quarters, base_feats: list[str] | None = None, history=None, his
     return df, base_feats, base_feats + ext
 
 
+
+# ── 팀원 HGST 열 집합 (raw만, normalized 없음) ─────────────────────────
+# 팀원이 HGST에서 쓰는 열: serial_number, model, capacity_bytes, datacenter, cluster_id, vault_id, pod_id,
+# pod_slot_num, is_legacy_format, manufacturer + 아래 SMART raw. 모델 특성에는 SMART raw만 쓰고,
+# 우리 확장 특성(7일·30일 변화량, 30일 최대, 한 번이라도 0 초과)을 같은 방식으로 붙인다.
+TEAMMATE_RAW_IDS = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 18, 22, 183, 184, 187, 188, 189, 190, 191,
+                    192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 240, 241, 242, 254]
+
+
+def add_derived_features(df: pd.DataFrame, base_cols: list[str]):
+    """주어진 raw 열마다 _d7, _d30, _max30, _ever 를 붙인다 (add_extended_features와 같은 정의, 과거 창만 사용)."""
+    g = df.groupby("serial_number", observed=True, sort=False)
+    cols = {}
+    for c in base_cols:
+        cols[f"{c}_d7"] = (df[c] - g[c].shift(7)).astype("float32")
+        cols[f"{c}_d30"] = (df[c] - g[c].shift(30)).astype("float32")
+        cols[f"{c}_max30"] = (g[c].rolling(30, min_periods=1).max()
+                              .reset_index(level=0, drop=True).astype("float32"))
+        cols[f"{c}_ever"] = ((df[c].fillna(0) > 0).astype("int8")
+                             .groupby(df["serial_number"], observed=True).cummax().astype("float32"))
+    df = pd.concat([df, pd.DataFrame(cols, index=df.index)], axis=1)
+    return df, list(cols)
+
+
+def prepare_teammate_raw(quarters, base_feats: list[str] | None = None, history=None, history_days: int = 35):
+    """팀원 raw 열 집합으로 (df, base_feats, feats, dropped)를 만든다.
+    base_feats=None(학습 분기)이면 학습 분기에서 전부 결측이거나 값이 하나뿐(상수)인 raw 열을 버리고 기록한다.
+    검증 분기에서는 학습 때 정한 base_feats를 그대로 넘긴다."""
+    hist = list(history or [])
+    names = {Path(str(q)).name for q in hist}
+    want = [f"smart_{a}_raw" for a in TEAMMATE_RAW_IDS]
+    df = load_quarters(hist + list(quarters), columns=want + ["smart_9_raw"],
+                       tail_days={n: history_days for n in names} if hist else None)
+    df = add_labels(df)
+    dropped = {}
+    if base_feats is None:
+        train_rows = ~df["quarter"].isin(names)
+        base_feats = []
+        for c in want:
+            if c not in df.columns or df.loc[train_rows, c].isna().all():
+                dropped[c] = "all_nan"
+            elif df.loc[train_rows, c].nunique(dropna=True) <= 1:
+                dropped[c] = "constant"
+            else:
+                base_feats.append(c)
+    for c in base_feats:
+        if c not in df.columns:
+            df[c] = np.float32(np.nan)
+    df = df.drop(columns=[c for c in df.columns if c.startswith("smart_") and c not in base_feats
+                          and c != "smart_9_raw"])
+    df = df.reset_index(drop=True)
+    df, ext = add_derived_features(df, base_feats)
+    if hist:
+        df = df[~df["quarter"].isin(names)].reset_index(drop=True)
+    return df, base_feats, base_feats + ext, dropped
+
+
+# ── 범주형 열 원-핫 인코딩 (--onehot) ─────────────────────────────────
+# model(학습 분기에서 디스크 100대 미만인 희귀 모델은 'other'로 묶음), datacenter 를 원-핫, is_legacy_format 은 0/1.
+# serial_number, vault_id, pod_id, pod_slot_num, cluster_id 는 개별 디스크·위치를 가리키는 고윳값 많은 ID라 과적합·누출 위험으로 쓰지 않는다.
+# manufacturer 는 HGST 안에서 상수라 쓰지 않는다. 인코더는 학습 분기(Q2+Q3)에서만 맞추고, 처음 보는 값은 무시(전부 0)한다.
+ONEHOT_COLS = ["model", "datacenter", "is_legacy_format"]
+RARE_MODEL_MIN_DRIVES = 100
+
+
+def attach_onehot_source(df: pd.DataFrame, quarters, history=None, history_days: int = 35) -> pd.DataFrame:
+    """prepare_* 가 읽지 않는 datacenter, is_legacy_format 을 (serial_number, date)로 붙인다."""
+    hist = list(history or [])
+    names = {Path(str(q)).name for q in hist}
+    parts = []
+    for q in hist + list(quarters):
+        path = DATA_DIR / f"{q}_HGST.csv.gz"
+        x = pd.read_csv(path, usecols=["date", "serial_number", "datacenter", "is_legacy_format"], parse_dates=["date"],
+                        dtype={"serial_number": str})
+        if Path(str(q)).name in names:
+            x = x[x["date"] > x["date"].max() - pd.Timedelta(days=history_days)]
+        parts.append(x)
+    x = pd.concat(parts, ignore_index=True).drop_duplicates(["serial_number", "date"])
+    key = pd.DataFrame({"serial_number": df["serial_number"].astype(str).to_numpy(), "date": df["date"].to_numpy()})
+    m = key.merge(x, on=["serial_number", "date"], how="left")
+    df = df.copy()
+    df["datacenter"] = m["datacenter"].to_numpy()
+    df["is_legacy_format"] = m["is_legacy_format"].to_numpy()
+    return df
+
+
+class OneHotFeatures:
+    """학습 분기에서 맞춘 원-핫 변환기. 저장 모델과 함께 메타데이터로 남길 수 있게 범주 목록을 들고 있는다."""
+
+    def __init__(self):
+        self.rare_models: set = set()
+        self.columns: list[str] = []
+        self.enc = None
+
+    def _prep(self, df):
+        mdl = df["model"].astype(str).where(~df["model"].astype(str).isin(self.rare_models), "other")
+        return pd.DataFrame({"model": mdl.to_numpy(), "datacenter": df["datacenter"].astype(str).to_numpy()})
+
+    def fit(self, df):
+        from sklearn.preprocessing import OneHotEncoder
+        cnt = df.groupby(df["model"].astype(str), observed=True)["serial_number"].nunique()
+        self.rare_models = set(cnt[cnt < RARE_MODEL_MIN_DRIVES].index)
+        self.enc = OneHotEncoder(handle_unknown="ignore", sparse_output=False, dtype="float32")
+        self.enc.fit(self._prep(df))
+        self.columns = [f"oh_{c}" for c in self.enc.get_feature_names_out(["model", "datacenter"])] + ["legacy_flag"]
+        return self
+
+    def transform(self, df):
+        z = self.enc.transform(self._prep(df))
+        legacy = df["is_legacy_format"].astype(str).str.lower().isin(["true", "1"]).astype("float32").to_numpy()
+        out = pd.DataFrame(z, columns=self.columns[:-1], index=df.index)
+        out["legacy_flag"] = legacy
+        return out
+
+    def add_to(self, df):
+        return pd.concat([df, self.transform(df)], axis=1)
+
+    def spec(self) -> dict:
+        return {"rare_models": sorted(self.rare_models), "columns": self.columns,
+                "categories": {k: list(map(str, v)) for k, v in zip(["model", "datacenter"], self.enc.categories_)}}
+
+
 # ── 경보 평활화: 최근 n일 중 k일 이상 점수가 임계값을 넘으면 경보 ──────────────
 SMOOTH_RULES = [(1, 1), (2, 3), (3, 7)]
 
@@ -535,6 +657,25 @@ def threshold_for_fa(df: pd.DataFrame, s: np.ndarray, budget: float = 1.0) -> fl
     return float(np.nextafter(neg[allowed], np.inf))
 
 
+
+def threshold_for_drive_recall(df: pd.DataFrame, s: np.ndarray, target: float = 0.7) -> float:
+    """디스크 재현율(고장 디스크 중 고장 전 H일 안에 한 번이라도 경보)이 target 이상이 되는 '가장 높은' 임계값.
+    임계값이 높을수록 오탐이 적으므로, 목표 재현율을 지키면서 오탐을 가장 적게 하는 임계값이다.
+    고장 디스크마다 '고장 전 H일 안의 최고 점수'를 구해 큰 순서로 늘어놓고, 목표 대수만큼 잡히는 지점을 고른다.
+    임계값은 학습 분기의 holdout에서 정하고, Q4에는 그 값을 그대로 적용한다 (Q4를 보고 고르지 않기)."""
+    d = pd.DataFrame({"sn": df["serial_number"].astype(str).to_numpy(), "s": np.asarray(s, dtype="float64"),
+                      "dtf": df["days_to_failure"].to_numpy(), "failed": df["is_failed_drive"].to_numpy()})
+    n_failed = d.loc[d["failed"], "sn"].nunique()
+    win = d[d["failed"] & (d["dtf"] >= 0) & (d["dtf"] < HORIZON)]
+    best = np.sort(win.groupby("sn")["s"].max().to_numpy())[::-1]
+    need = int(np.ceil(target * n_failed - 1e-9))
+    if need <= 0:
+        return float(np.inf)
+    if len(best) < need:
+        return float(-np.inf)   # 창 안에 관측이 없는 고장 디스크가 많아 목표를 못 채우는 경우: 전부 경보
+    return float(best[need - 1])
+
+
 # ── 특성 가지치기 결과로 정한 축소 특성 집합 (09_feature_pruning.py 결과, LOG.md 참고) ──
 def load_feature_list(name: str) -> list[str] | None:
     """--features full 이면 None(전체), reduced 이면 feature_sets.json 의 reduced 목록."""
@@ -542,4 +683,6 @@ def load_feature_list(name: str) -> list[str] | None:
         return None
     path = HERE / "feature_sets.json"
     sets = json.loads(path.read_text(encoding="utf-8"))
+    if name == "teammate_raw" and name not in sets:
+        return None
     return sets[name]

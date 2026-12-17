@@ -1,0 +1,17 @@
+horizon,sampling,model,rule_k_of_n,feature_set,drive_recall_H,false_alarms_per_1000_drive_days,meets_fa_budget,pr_auc,lead_time_days_median,fit_sec,commit,source
+7,m1,lgbm,1/1,full,0.402,3.48,False,0.0243,8.0,12,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+7,m1,logreg,1/1,full,0.041,0.88,True,0.0164,0.5,16,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+7,m10,lgbm,1/1,full,0.438,3.29,False,0.0167,10.0,14,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+7,m10,logreg,1/1,full,0.459,1.47,False,0.0357,6.0,17,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+7,m20,lgbm,1/1,full,0.412,2.81,False,0.032,10.0,15,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+7,m20,logreg,1/1,full,0.448,1.4,False,0.0347,5.0,26,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+7,full,lgbm,1/1,full,0.309,1.62,False,0.0076,14.5,583,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+7,full,logreg,1/1,full,0.381,1.42,False,0.0325,11.0,48,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+14,m1,lgbm,1/1,full,0.356,3.55,False,0.0183,13.0,738,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+14,m1,logreg,1/1,full,0.036,0.88,True,0.0217,1.0,27,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+14,m10,lgbm,1/1,full,0.418,2.93,False,0.0376,12.0,856,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+14,m10,logreg,1/1,full,0.474,1.78,False,0.0432,7.5,26,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+14,m20,lgbm,1/1,full,0.428,2.0,False,0.0459,7.0,1013,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+14,m20,logreg,1/1,full,0.469,1.75,False,0.0454,6.5,50,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+14,full,lgbm,1/1,full,0.273,1.58,False,0.0132,15.5,768,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log
+14,full,logreg,1/1,full,0.371,1.49,False,0.0389,14.0,42,6aa46e6f08fca36a6f5761a947f1231ca2e96687,logs/box_run_06_partial.log

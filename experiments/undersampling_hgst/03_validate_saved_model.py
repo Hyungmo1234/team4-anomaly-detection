@@ -52,10 +52,14 @@ def main():
     # 2) 학습 때와 같은 라벨 기간(H)·특성으로 다시 만들기 (H는 메타데이터에서 읽음)
     C.set_horizon(meta.get("horizon_days", 7))
     #    (특성 목록은 메타데이터의 base_features를 그대로 사용)
-    if meta.get("feature_set") == "extended":      # 06 모델 선정의 확장 특성 모델
+    if meta.get("feature_list_name") == "teammate_raw":   # 팀원 raw 열 집합으로 학습한 모델
+        df, _, feats, _ = C.prepare_teammate_raw(a.data, meta["base_features"], history=a.history)
+    elif meta.get("feature_set") == "extended":      # 06 모델 선정의 확장 특성 모델
         df, _, feats = C.prepare_ext(a.data, meta["base_features"], history=a.history)
     else:                                           # 라운드 1·2 모델
         df, _, feats = C.prepare(a.data, meta["base_features"])
+    if feats != meta["features"] and set(meta["features"]) <= set(df.columns):
+        feats = list(meta["features"])   # 학습 때 버린 열이 있으면 메타데이터 목록을 따른다
     assert feats == meta["features"], "특성 목록이 학습 때와 다릅니다"
 
     # 3) 학습에 쓴 디스크 제외 (같은 디스크가 다음 분기에도 계속 찍히므로 정보 누출 방지)
