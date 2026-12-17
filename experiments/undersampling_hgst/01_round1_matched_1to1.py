@@ -30,6 +30,8 @@ WEAK_DRIVE_RECALL = 0.50
 
 def main():
     t0 = time.time()
+    sha = C.git_sha()   # 이 실행에 쓴 코드 버전 (모델 메타데이터·LOG에 기록)
+    print(f"[commit] {sha}")
     # ── 1) 학습 분기 준비 ──
     df, base_feats, feats = C.prepare(C.TRAIN_QUARTERS)
     print(f"[load] train rows={len(df):,} drives={df.serial_number.nunique():,} "
@@ -72,6 +74,17 @@ def main():
            for m, s in hs.items()}
     hold_metrics = {m: C.evaluate(hold_df, s, thr[m]["best_f1"]) for m, s in hs.items()}
 
+    # ── 모델 저장 (형모 님 PC에서 03_validate_saved_model.py로 따로 검증할 수 있게) ──
+    common_meta = {"round": 1, "commit": sha, "train_quarters": C.TRAIN_QUARTERS,
+                   "valid_quarter": C.VALID_QUARTER, "base_features": base_feats, "features": feats,
+                   "train": train_info, "train_pairs_file": "results/round1_pairs.csv",
+                   "threshold_rule": "best_f1 = holdout(실제 비율)에서 F1 최대, fa1 = 오탐 1,000대·일당 1건 이하"}
+    C.save_model(tree, "round1_lgbm", {**common_meta, "model": tree_name, "thresholds": thr[tree_name],
+                                       "threshold": thr[tree_name]["best_f1"]})
+    C.save_model(logreg, "round1_logreg", {**common_meta, "model": "LogisticRegression",
+                                           "thresholds": thr["LogisticRegression"],
+                                           "threshold": thr["LogisticRegression"]["best_f1"]})
+
     used = set(pairs.failed_serial) | set(pairs.control_serial)
     del df, tr, hold_df
 
@@ -95,7 +108,7 @@ def main():
 
     tm = valid_metrics[f"{tree_name} @best_f1"]
     weak = (tm["pr_auc"] or 0) < WEAK_PR_AUC or tm["drive_recall_7d"] < WEAK_DRIVE_RECALL
-    out = {"round": 1, "model": tree_name, "train_quarters": C.TRAIN_QUARTERS, "valid_quarter": C.VALID_QUARTER,
+    out = {"round": 1, "commit": sha, "model": tree_name, "train_quarters": C.TRAIN_QUARTERS, "valid_quarter": C.VALID_QUARTER,
            "features": feats, "train": train_info, "thresholds": thr,
            "holdout": hold_metrics, "valid": valid_metrics, "top_features": importance,
            "round2_needed": bool(weak),

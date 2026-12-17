@@ -45,13 +45,14 @@ def load_quarters(quarters: list[str]) -> pd.DataFrame:
     """분기 csv.gz를 읽어 하나로 합친다. 메모리를 아끼려고 SMART 값은 float32."""
     frames = []
     for q in quarters:
-        path = DATA_DIR / f"{q}_HGST.csv.gz"
+        # '2025_Q4' 같은 분기 이름이면 data/hgst/ 에서 찾고, 파일 경로를 주면 그 파일을 그대로 읽는다
+        path = Path(q) if str(q).endswith((".csv", ".csv.gz")) else DATA_DIR / f"{q}_HGST.csv.gz"
         head = pd.read_csv(path, nrows=0).columns
         smart = [c for c in head if c.startswith("smart_")]
         df = pd.read_csv(path, usecols=META + smart,
                          dtype={c: "float32" for c in smart} | {"failure": "int8"},
                          parse_dates=["date"])
-        df["quarter"] = q
+        df["quarter"] = Path(str(q)).name
         frames.append(df)
     df = pd.concat(frames, ignore_index=True)
     # 같은 디스크·같은 날짜가 중복된 행이 있으면 하나만 남긴다
@@ -317,3 +318,54 @@ def rule_score(df: pd.DataFrame) -> np.ndarray:
 def save_json(obj, name: str) -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     (RESULTS_DIR / name).write_text(json.dumps(obj, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+
+
+# ── 모델 저장·불러오기 ───────────────────────────────────────────
+MODELS_DIR = HERE / "models"
+LABEL_DEF = f"fail_within_7d: 고장일(failure==1인 마지막 관측일) 포함 {HORIZON}일 이내의 날 = 1, 그 외 = 0 (디스크·일 단위)"
+
+
+def git_sha() -> str:
+    """지금 실행 중인 코드의 커밋 SHA. 커밋 안 된 수정이 있으면 '-dirty'를 붙인다."""
+    import subprocess
+    try:
+        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=HERE, text=True).strip()
+        dirty = subprocess.call(["git", "diff", "--quiet", "HEAD", "--", "*.py", "*.json", "*.csv"],
+                                cwd=HERE) != 0
+        return sha + ("-dirty" if dirty else "")
+    except Exception:
+        return "unknown"
+
+
+def lib_versions() -> dict:
+    import sklearn
+    v = {"pandas": pd.__version__, "numpy": np.__version__, "sklearn": sklearn.__version__}
+    try:
+        import lightgbm
+        v["lightgbm"] = lightgbm.__version__
+    except ImportError:
+        pass
+    return v
+
+
+def save_model(obj, name: str, meta: dict) -> None:
+    """모델(또는 모델 리스트)을 joblib으로, 옆에 메타데이터 JSON을 같이 저장한다.
+    메타데이터만 있으면 03_validate_saved_model.py가 같은 특성을 다시 만들어 검증할 수 있다."""
+    import joblib
+    MODELS_DIR.mkdir(parents=True, exist_ok=True)
+    joblib.dump(obj, MODELS_DIR / f"{name}.joblib", compress=3)
+    meta = {"name": name, "label": LABEL_DEF, "horizon_days": HORIZON, "libs": lib_versions(), **meta}
+    (MODELS_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1, default=str),
+                                             encoding="utf-8")
+
+
+def predict_scores(obj, frame: pd.DataFrame, feats: list[str]) -> np.ndarray:
+    """모델 하나면 그 확률, 리스트(EasyEnsemble)면 확률 평균.
+    로지스틱 회귀 파이프라인은 학습 때처럼 float64 배열로 넣는다."""
+    from sklearn.pipeline import Pipeline
+    models = obj if isinstance(obj, list) else [obj]
+    out = []
+    for m in models:
+        X = frame[feats].to_numpy(dtype="float64") if isinstance(m, Pipeline) else frame[feats]
+        out.append(m.predict_proba(X)[:, 1])
+    return np.mean(out, axis=0)

@@ -38,6 +38,8 @@ def main():
         return
 
     t0 = time.time()
+    sha = C.git_sha()
+    print(f"[commit] {sha}")
     df, base_feats, feats = C.prepare(C.TRAIN_QUARTERS)
     table, pool, hold = C.split_drives(df)          # 라운드 1과 같은 seed → 같은 holdout
     failed_pool = [s for s in pool if table.at[s, "failed"]]
@@ -77,6 +79,14 @@ def main():
     curve = {n: float(average_precision_score(hold_df["fail_within_7d"], ens(hold_df, n))) for n in sizes}
     del df, hold_df
 
+    # ── 모델 저장: K개 모델 리스트를 파일 하나로 (불러와서 확률 평균하면 앙상블 점수) ──
+    C.save_model(models, "round2_ensemble", {
+        "round": 2, "commit": sha, "model": f"EasyEnsemble of {len(models)} x {name}",
+        "train_quarters": C.TRAIN_QUARTERS, "valid_quarter": C.VALID_QUARTER,
+        "base_features": base_feats, "features": feats, "thresholds": thr, "threshold": thr["best_f1"],
+        "train_pairs_file": "results/round2_pairs.csv", "sets": set_info,
+        "threshold_rule": "best_f1 = holdout(실제 비율)에서 F1 최대, fa1 = 오탐 1,000대·일당 1건 이하"})
+
     vdf, _, _ = C.prepare([C.VALID_QUARTER], base_feats)
     vdf = vdf[~vdf["serial_number"].astype(str).isin(used)].reset_index(drop=True)
     vs = ens(vdf)
@@ -86,7 +96,7 @@ def main():
     curve_valid = {n: float(average_precision_score(vdf["fail_within_7d"], ens(vdf, n))) for n in sizes}
 
     n_failed = len(sets[0])
-    out = {"round": 2, "k": len(models), "train": {
+    out = {"round": 2, "commit": sha, "k": len(models), "train": {
         "failed_drives": n_failed, "control_drives_total": int(sum(len(s) for s in sets)),
         "rows_total_over_sets": rows_total, "sets": set_info},
         "thresholds": thr, "holdout": hold_metrics, "valid": valid,
