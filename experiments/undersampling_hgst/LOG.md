@@ -86,3 +86,12 @@ Q4-oracle FA@70% (H일 안 포착 기준): H=30 1:10 LR 11.84, H=30 1:20 LR 12.3
 ## 남은 것
 - PC 재실행(다운로드 종료 후). 08의 새 옵션(--target-recall, --models)은 끝까지 실행해 확인하지 않았다.
 
+
+## 부스팅 모델 추가 (A)와 순수 라벨 (B) — 12_boosting_pure_label.py (실행 커밋 9d09e99, 기록 커밋은 이번 커밋)
+- 1:10, 전체 특성 98개, 원-핫·ID 열 없음, 평활화 없음. HistGB 400회, XGBoost 400회, GradientBoosting 200회(결측 0 대체).
+- (A) Q4-oracle FA@70: H=7 LR 14.52 / XGB 15.68 / HistGB 16.65 / GB 18.42 / LGBM 18.58. H=14 HistGB 13.25로 LR 14.44보다 낮음. H=30 LR 11.84가 최저.
+- (B) 순수 라벨(고장일 행만 1), 포착 = 고장일 당일 경보. Q4-oracle FA@70: LGBM 12.26 / HistGB 14.27 / XGB 15.66 / LR 32.82.
+  다만 경보 난 정상 디스크가 3,184~3,863대로 기간 라벨보다 훨씬 많고(LR 2,363), 디스크 단위 정밀도 0.03~0.05.
+  고장일 당일 70% 지점에서 7일 안 포착률은 75~79%.
+- holdout 고정 70% 임계값은 이번에도 Q4에서 47~66%에 그쳤다.
+- 결과: results/boosting_horizon_m10.csv, results/pure_label_m10.csv. 모델: models/boost12_*, models/pure12_*.
