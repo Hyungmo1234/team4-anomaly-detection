@@ -27,8 +27,10 @@ import common as C
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--k", type=int, default=10, help="1:1 데이터셋(=모델) 개수")
+    ap.add_argument("--k", type=int, default=5, help="(시간 절약: 기본 10 → 5) 1:1 데이터셋(=모델) 개수")
     ap.add_argument("--force", action="store_true", help="라운드 1 판정과 상관없이 실행")
+    # 시간 절약용: 박스에서 세트 하나에 10분 넘게 걸려 기본값을 줄일 수 있게 함 (기본은 기존과 같은 400)
+    ap.add_argument("--n-estimators", type=int, default=200, help="LightGBM 나무 수")
     C.add_horizon_arg(ap)
     a = ap.parse_args()
     C.set_horizon(a.horizon)   # 라벨 기간 H
@@ -61,7 +63,7 @@ def main():
         if len(pairs) < 10:
             continue
         tr = C.build_matched_rows(df, pairs)
-        m, name = C.make_tree(seed=C.SEED + i)
+        m, name = C.make_tree(seed=C.SEED + i, n_estimators=a.n_estimators)
         m.fit(tr[feats], tr["label"])
         models.append(m)
         rows_total += len(tr)

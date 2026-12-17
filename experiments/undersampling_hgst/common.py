@@ -168,12 +168,12 @@ def prepare(quarters: list[str], base_feats: list[str] | None = None):
 
 
 # ── 모델 ─────────────────────────────────────────────────────
-def make_tree(seed: int = SEED):
+def make_tree(seed: int = SEED, n_estimators: int = 400):
     """트리 모델: LightGBM이 있으면 LightGBM, 없으면 sklearn HistGradientBoosting.
     트리 모델은 결측(NaN)을 그대로 다루므로 diff7의 앞부분 결측도 문제없다."""
     try:
         import lightgbm as lgb
-        return lgb.LGBMClassifier(n_estimators=400, learning_rate=0.03, num_leaves=31,
+        return lgb.LGBMClassifier(n_estimators=n_estimators, learning_rate=0.03, num_leaves=31,
                                   min_child_samples=40, subsample=0.8, subsample_freq=1,
                                   colsample_bytree=0.8, reg_lambda=1.0, random_state=seed,
                                   verbose=-1), "LightGBM"
@@ -533,3 +533,13 @@ def threshold_for_fa(df: pd.DataFrame, s: np.ndarray, budget: float = 1.0) -> fl
     if allowed >= len(neg):
         return float(-np.inf)
     return float(np.nextafter(neg[allowed], np.inf))
+
+
+# ── 특성 가지치기 결과로 정한 축소 특성 집합 (09_feature_pruning.py 결과, LOG.md 참고) ──
+def load_feature_list(name: str) -> list[str] | None:
+    """--features full 이면 None(전체), reduced 이면 feature_sets.json 의 reduced 목록."""
+    if name in (None, "full"):
+        return None
+    path = HERE / "feature_sets.json"
+    sets = json.loads(path.read_text(encoding="utf-8"))
+    return sets[name]

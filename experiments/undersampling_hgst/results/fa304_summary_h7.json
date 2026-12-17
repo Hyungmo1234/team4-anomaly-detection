@@ -1,0 +1,60 @@
+{
+ "commit": "unknown",
+ "horizon": 7,
+ "threshold": 0.5003514857331786,
+ "groups": {
+  "HQ": 26440,
+  "FA": 304,
+  "failed_missed_or_late": 145,
+  "TP": 43
+ },
+ "flag_counts": {
+  "pending_197_198_nonzero": 291,
+  "realloc_5_196_nonzero": 228,
+  "read_error_1_high(>0, 상위 HQ 기준 없음)": 113,
+  "power_off_retract_192_high(>HQ 95%)": 9,
+  "young_<1y": 5,
+  "old_>5y": 213,
+  "single_day_spike": 94,
+  "alarm_1_2_days_only": 129,
+  "alarm_most_days(>30)": 37
+ },
+ "clusters": {
+  "A_pending(197/198)>0 but survived": 291,
+  "F_other": 8,
+  "B_reallocated(5/196)>0 but survived": 5
+ },
+ "censoring_and_next_quarter": {
+  "gone_before_q_end(>3d)": 38,
+  "next_quarter": "2026 Q1 HGST 파일 없음 → 모름"
+ },
+ "smoothing": {
+  "1/1": {
+   "FA_drives": 304,
+   "TP_drives_caught_7d": 43,
+   "FA_alarm_drive_days": 3804
+  },
+  "2/3": {
+   "FA_drives": 193,
+   "TP_drives_caught_7d": 34,
+   "FA_alarm_drive_days": 3534
+  },
+  "3/7": {
+   "FA_drives": 163,
+   "TP_drives_caught_7d": 29,
+   "FA_alarm_drive_days": 3810
+  },
+  "2/2": {
+   "FA_drives": 179,
+   "TP_drives_caught_7d": 31,
+   "FA_alarm_drive_days": 3066
+  },
+  "3/3": {
+   "FA_drives": 143,
+   "TP_drives_caught_7d": 27,
+   "FA_alarm_drive_days": 2713
+  }
+ },
+ "hq_age_median": 47000.5,
+ "fa_age_median": 57241.0
+}

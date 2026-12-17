@@ -1,0 +1,57 @@
+# 전조 결정트리 (깊이 4) — 학습: 2025 Q2+Q3 매칭 짝, 고장 7~13일 전 vs 정상 같은 날
+# 확률: 2025 Q4 실제 비율에서 그 규칙에 맞는 디스크·일 중 fail_within_7d=1 비율 (기준 0.00041), commit 6aa46e6f08fca36a6f5761a947f1231ca2e96687-dirty
+
+|--- smart_197_raw <= 0.500
+|   |--- smart_193_raw_diff7 <= 8.500
+|   |   |--- smart_196_raw <= 0.500
+|   |   |   |--- smart_3_normalized <= 180.000
+|   |   |   |   |--- class: 0
+|   |   |   |--- smart_3_normalized >  180.000
+|   |   |   |   |--- class: 1
+|   |   |--- smart_196_raw >  0.500
+|   |   |   |--- class: 1
+|   |--- smart_193_raw_diff7 >  8.500
+|   |   |--- class: 1
+|--- smart_197_raw >  0.500
+|   |--- smart_198_raw <= 0.500
+|   |   |--- smart_192_raw_diff7 <= 4.500
+|   |   |   |--- class: 1
+|   |   |--- smart_192_raw_diff7 >  4.500
+|   |   |   |--- smart_3_normalized <= 159.000
+|   |   |   |   |--- class: 1
+|   |   |   |--- smart_3_normalized >  159.000
+|   |   |   |   |--- class: 0
+|   |--- smart_198_raw >  0.500
+|   |   |--- smart_197_raw <= 12.500
+|   |   |   |--- smart_192_raw <= 2501.500
+|   |   |   |   |--- class: 1
+|   |   |   |--- smart_192_raw >  2501.500
+|   |   |   |   |--- class: 0
+|   |   |--- smart_197_raw >  12.500
+|   |   |   |--- smart_4_raw <= 13.500
+|   |   |   |   |--- class: 1
+|   |   |   |--- smart_4_raw >  13.500
+|   |   |   |   |--- class: 1
+
+IF smart_197_raw > 0.5 AND smart_198_raw > 0.5 AND smart_197_raw > 12.5 AND smart_4_raw > 13.5
+   → Q4 P(고장 7일 안) 0.846% (x20.8), 42,810행 / 644대, 고장 75대 포착 (Q4 고장의 40%), 선행 중앙값 26.0일
+IF smart_197_raw > 0.5 AND smart_198_raw > 0.5 AND smart_197_raw > 12.5 AND smart_4_raw <= 13.5
+   → Q4 P(고장 7일 안) 0.501% (x12.4), 39,892행 / 609대, 고장 50대 포착 (Q4 고장의 27%), 선행 중앙값 36.5일
+IF smart_197_raw > 0.5 AND smart_198_raw <= 0.5 AND smart_192_raw_diff7 <= 4.5
+   → Q4 P(고장 7일 안) 0.225% (x5.5), 9,777행 / 680대, 고장 19대 포착 (Q4 고장의 10%), 선행 중앙값 20.0일
+IF smart_197_raw > 0.5 AND smart_198_raw > 0.5 AND smart_197_raw <= 12.5 AND smart_192_raw <= 2502
+   → Q4 P(고장 7일 안) 0.204% (x5.0), 51,496행 / 820대, 고장 34대 포착 (Q4 고장의 18%), 선행 중앙값 28.0일
+IF smart_197_raw <= 0.5 AND smart_193_raw_diff7 > 8.5
+   → Q4 P(고장 7일 안) 0.171% (x4.2), 25,759행 / 2,592대, 고장 17대 포착 (Q4 고장의 9%), 선행 중앙값 7.0일
+IF smart_197_raw > 0.5 AND smart_198_raw <= 0.5 AND smart_192_raw_diff7 > 4.5 AND smart_3_normalized > 159
+   → Q4 P(고장 7일 안) 0.113% (x2.8), 24,801행 / 474대, 고장 11대 포착 (Q4 고장의 6%), 선행 중앙값 15.0일
+IF smart_197_raw > 0.5 AND smart_198_raw > 0.5 AND smart_197_raw <= 12.5 AND smart_192_raw > 2502
+   → Q4 P(고장 7일 안) 0.061% (x1.5), 9,883행 / 155대, 고장 1대 포착 (Q4 고장의 1%), 선행 중앙값 6.0일
+IF smart_197_raw <= 0.5 AND smart_193_raw_diff7 <= 8.5 AND smart_196_raw > 0.5
+   → Q4 P(고장 7일 안) 0.033% (x0.8), 27,281행 / 425대, 고장 3대 포착 (Q4 고장의 2%), 선행 중앙값 7.0일
+IF smart_197_raw <= 0.5 AND smart_193_raw_diff7 <= 8.5 AND smart_196_raw <= 0.5 AND smart_3_normalized > 180
+   → Q4 P(고장 7일 안) 0.032% (x0.8), 53,379행 / 612대, 고장 7대 포착 (Q4 고장의 4%), 선행 중앙값 35.0일
+IF smart_197_raw > 0.5 AND smart_198_raw <= 0.5 AND smart_192_raw_diff7 > 4.5 AND smart_3_normalized <= 159
+   → Q4 P(고장 7일 안) 0.019% (x0.5), 15,406행 / 288대, 고장 7대 포착 (Q4 고장의 4%), 선행 중앙값 26.0일
+IF smart_197_raw <= 0.5 AND smart_193_raw_diff7 <= 8.5 AND smart_196_raw <= 0.5 AND smart_3_normalized <= 180
+   → Q4 P(고장 7일 안) 0.009% (x0.2), 2,157,921행 / 24,009대, 고장 50대 포착 (Q4 고장의 27%), 선행 중앙값 38.0일

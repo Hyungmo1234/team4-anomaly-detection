@@ -1,0 +1,12 @@
+{
+ "2026_Q1": {
+  "days": 90,
+  "rows_in": 30597484,
+  "ssd_removed": 305698,
+  "rows_hgst": 2401912,
+  "hms5c_merged_rows": 16802,
+  "failures": 189,
+  "drives": 27005,
+  "output": "data/hgst/2026_Q1_HGST.csv.gz"
+ }
+}

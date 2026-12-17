@@ -99,7 +99,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--horizons", type=int, nargs="+", default=[7, 14, 30])
     ap.add_argument("--no-rf", action="store_true")
+    # 조합 가지치기용: 돌릴 샘플링·모델만 고른다 (예: --samplings m10 m20 --models lgbm logreg)
+    ap.add_argument("--samplings", nargs="+", default=SAMPLINGS, choices=SAMPLINGS)
+    ap.add_argument("--models", nargs="+", default=["lgbm", "logreg"], choices=["lgbm", "logreg"])
+    # 특성 집합: full(전체) 또는 feature_sets.json 의 이름(reduced)
+    ap.add_argument("--features", default="full")
+    # 결과 파일 이름 꼬리표 (여러 설정을 따로 저장할 때)
+    ap.add_argument("--tag", default="")
+    # 이미 끝난 결과 CSV를 순위에 합친다 (가지치기 후 이어서 돌릴 때)
+    ap.add_argument("--merge", nargs="*", default=[])
+    # LightGBM 스레드 수 (다른 작업과 CPU를 나눠 쓸 때)
+    ap.add_argument("--threads", type=int, default=0)
     a = ap.parse_args()
+    suffix = f"_{a.tag}" if a.tag else ""
     t0 = time.time()
     C.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     sha = C.git_sha()
@@ -128,6 +140,11 @@ def main():
 
     results, store = [], {}
 
+    keep = C.load_feature_list(a.features)
+    if keep is not None:
+        feats = [f for f in feats if f in keep]
+        print(f"[features] {a.features}: {len(feats)}개")
+
     def run(kind, sampling, H):
         C.set_horizon(H)
         # 라벨은 H에 따라 다시 계산 (특성은 그대로)
@@ -136,6 +153,7 @@ def main():
         train = tr if sampling == "full" else C.build_matched_rows(tr, pairs_by[sampling])
         t1 = time.time()
         m, (hs, vs) = fit_predict(kind, sampling, train, feats, [hold_df, va])
+
         k, n, thr, hm = choose_rule(hold_df, hs)
         sv = C.smooth_scores(va, vs, k, n)
         vm = C.evaluate(va, vs, thr, pred=sv >= thr)
@@ -156,8 +174,8 @@ def main():
 
     # 1단계: LightGBM + LR, 모든 샘플링 × H
     for H in a.horizons:
-        for sampling in SAMPLINGS:
-            for kind in ("lgbm", "logreg"):
+        for sampling in a.samplings:
+            for kind in a.models:
                 run(kind, sampling, H)
     # 2단계: RF는 H마다 LightGBM 기준 최고 샘플링에서만
     dropped = []
@@ -171,23 +189,36 @@ def main():
 
     # ── 순위 ──
     df = pd.DataFrame(results)
+    df["feature_set"] = a.features
+    for mp in a.merge:                      # 이전 실행 결과를 합쳐 한 순위로
+        old = pd.read_csv(mp)
+        if "feature_set" not in old.columns:
+            old["feature_set"] = "full"
+        df = pd.concat([old.drop(columns=[c for c in ("rank", "lead") if c in old.columns]), df], ignore_index=True)
+        df = df.drop_duplicates(["horizon", "sampling", "model", "feature_set"], keep="last")
     df["lead"] = df["lead_time_days_median"].fillna(0)
     df = df.sort_values(["meets_fa_budget", "drive_recall_H", "pr_auc", "lead"], ascending=False).reset_index(drop=True)
     df.insert(0, "rank", np.arange(1, len(df) + 1))
-    df.to_csv(C.RESULTS_DIR / "model_selection.csv", index=False)
+    df.to_csv(C.RESULTS_DIR / f"model_selection{suffix}.csv", index=False)
     show = ["rank", "horizon", "sampling", "model", "rule_k_of_n", "meets_fa_budget", "drive_recall_H",
             "drive_recall_7d", "drive_recall_30d", "false_alarms_per_1000_drive_days",
             "fa_healthy_per_1000_drive_days", "pr_auc", "lead_time_days_median", "precision", "recall"]
-    (C.RESULTS_DIR / "model_selection.md").write_text(df[show].round(4).to_markdown(index=False), encoding="utf-8")
+    (C.RESULTS_DIR / f"model_selection{suffix}.md").write_text(df[show].round(4).to_markdown(index=False), encoding="utf-8")
     print(df[show].round(4).to_string(index=False))
 
     # ── 최고 모델 저장 (03_validate_saved_model.py로 다시 검증 가능) ──
     best = df.iloc[0]
     m, k, n, thr, vm = store[(int(best.horizon), best.sampling, best.model)]
     C.set_horizon(int(best.horizon))
-    C.save_model(m, "best_model", {
+    best_key = (int(best.horizon), best.sampling, best.model)
+    if best_key not in store:
+        print("최고 순위가 이전 실행(--merge) 결과라 best_model은 저장하지 않음")
+        C.save_json({"commit": sha, "best": best.to_dict(), "dropped": dropped}, f"model_selection{suffix}.json")
+        return
+    m, k, n, thr, vm = store[best_key]
+    C.save_model(m, f"best_model{suffix}", {
         "round": "model_selection", "commit": sha, "model": best.model, "sampling": best.sampling,
-        "feature_set": "extended", "base_features": base_feats, "features": feats,
+        "feature_set": "extended", "feature_list_name": a.features, "base_features": base_feats, "features": feats,
         "train_quarters": C.TRAIN_QUARTERS, "valid_quarter": C.VALID_QUARTER,
         "history_for_features": "검증 시 직전 분기 마지막 35일을 --history로 붙이면 학습과 같은 특성이 된다",
         "smoothing": {"k": k, "n": n}, "threshold": thr, "thresholds": {"fa1_smoothed": thr},
@@ -195,7 +226,7 @@ def main():
         "selection": "Q4: 오탐<=1/1000대·일 충족 → 디스크 재현율(H일 안) → PR-AUC → 선행 시간"})
     print(C.format_confusion(f"BEST {best.model} {best.sampling} H={int(best.horizon)} rule {k}/{n}", vm))
     C.save_json({"commit": sha, "best": best.to_dict(), "dropped": dropped,
-                 "elapsed_sec": round(time.time() - t0)}, "model_selection.json")
+                 "elapsed_sec": round(time.time() - t0)}, f"model_selection{suffix}.json")
     print(f"done ({time.time()-t0:.0f}s)")
 
 

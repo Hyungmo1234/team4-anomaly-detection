@@ -1,0 +1,80 @@
+{
+ "model": {
+  "rows": 2458405,
+  "pos_rows": 998,
+  "drives": 26932,
+  "failed_drives": 188,
+  "threshold": 0.5003514857331786,
+  "recall": 0.13627254509018036,
+  "precision": 0.03279479141548107,
+  "pr_auc": 0.0131859617323146,
+  "roc_auc": 0.8496474371641485,
+  "false_alarms_per_1000_drive_days": 1.6315456566350948,
+  "pos_rate_baseline_pr_auc": 0.0004059542670959423,
+  "cm_rows": {
+   "TP": 136,
+   "FP": 4011,
+   "FN": 862,
+   "TN": 2453396
+  },
+  "f1": 0.05286686103012634,
+  "drive_recall_7d": 0.22872340425531915,
+  "drive_recall_30d": 0.2712765957446808,
+  "drive_recall_H": 0.22872340425531915,
+  "fa_healthy_per_1000_drive_days": 1.5473447214759164,
+  "horizon_days": 7,
+  "lead_time_days_median": 11.0,
+  "lead_time_days_mean": 12.098039627075195,
+  "healthy_drive_alarm_rate": 0.01136703559676937,
+  "cm_drives": {
+   "TP_caught_7d": 43,
+   "FN_missed": 145,
+   "caught_30d": 51,
+   "FP_healthy_alarmed": 304,
+   "TN_healthy_quiet": 26440
+  },
+  "model_file": "round1_lgbm_h7.joblib",
+  "data": [
+   "2025_Q4_HGST.csv.gz"
+  ],
+  "threshold_name": "best_f1",
+  "excluded_train_drives": 315,
+  "model_commit": "6aa46e6f08fca36a6f5761a947f1231ca2e96687",
+  "validated_with_commit": "6aa46e6f08fca36a6f5761a947f1231ca2e96687-dirty"
+ },
+ "rule_baseline": {
+  "rows": 2458405,
+  "pos_rows": 998,
+  "drives": 26932,
+  "failed_drives": 188,
+  "threshold": 0.5,
+  "recall": 0.7414829659318637,
+  "precision": 0.0031486146095717885,
+  "pr_auc": 0.002439590247677023,
+  "roc_auc": 0.8230725376101158,
+  "false_alarms_per_1000_drive_days": 95.2991878880819,
+  "pos_rate_baseline_pr_auc": 0.0004059542670959423,
+  "cm_rows": {
+   "TP": 740,
+   "FP": 234284,
+   "FN": 258,
+   "TN": 2223123
+  },
+  "f1": 0.006270601893043869,
+  "drive_recall_7d": 0.7819148936170213,
+  "drive_recall_30d": 0.7872340425531915,
+  "drive_recall_H": 0.7819148936170213,
+  "fa_healthy_per_1000_drive_days": 93.70059042346563,
+  "horizon_days": 7,
+  "lead_time_days_median": 28.0,
+  "lead_time_days_mean": 22.33783721923828,
+  "healthy_drive_alarm_rate": 0.10234071193538738,
+  "cm_drives": {
+   "TP_caught_7d": 147,
+   "FN_missed": 41,
+   "caught_30d": 148,
+   "FP_healthy_alarmed": 2737,
+   "TN_healthy_quiet": 24007
+  }
+ }
+}
