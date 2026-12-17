@@ -10,7 +10,7 @@
   "lightgbm": "4.7.0"
  },
  "round": "model_selection_grid",
- "commit": "9a3be928717eccb191eeea0c37e143c754485e71",
+ "commit": "44bd4b491de6aaa231be490af6924311fb056eba-dirty",
  "model": "logreg",
  "sampling": "m10",
  "feature_set": "extended",

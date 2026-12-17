@@ -39,6 +39,33 @@ is_hold = tr["serial_number"].isin(hold).to_numpy()
 hold_df = tr[is_hold].reset_index(drop=True)
 tr = tr[~is_hold].reset_index(drop=True)
 
+# 목표 재현율 70/80% 지표용: 학습 분기 마지막 달(2025-09) holdout 디스크, 2026 Q1 고장 디스크
+sep_mask = (hold_df["date"] >= "2025-09-01").to_numpy()
+_q1 = pd.read_csv(C.DATA_DIR / "2026_Q1_HGST.csv.gz", usecols=["serial_number", "failure"], dtype={"serial_number": str})
+q1_failed = set(_q1.loc[_q1.failure == 1, "serial_number"])
+
+
+def alarm_rate(s_, thr_):
+    s_ = np.asarray(s_, dtype="float64")
+    return float((s_ >= thr_).mean())
+
+
+def rate_threshold(s_, rate):
+    """경보 행 비율이 rate가 되는 임계값 (점수 분포의 상위 rate 지점)."""
+    s_ = np.asarray(s_, dtype="float64")
+    if rate <= 0:
+        return float(np.inf)
+    return float(np.quantile(s_, max(0.0, 1 - rate)))
+
+
+def alarmed_healthy(df, pred):
+    d = pd.DataFrame({"sn": df["serial_number"].astype(str).to_numpy(), "pred": np.asarray(pred, dtype=bool),
+                      "failed": df["is_failed_drive"].to_numpy()})
+    g = d[~d["failed"]].groupby("sn")["pred"].any()
+    return set(g[g].index)
+
+
+target_rows = []
 rows = []
 for H in a.horizons:
     C.set_horizon(H)
@@ -69,6 +96,46 @@ for H in a.horizons:
                    "q4_oracle_lead_time_days_median": o["lead_time_days_median"],
                    "fit_sec": round(time.time() - t1), "commit": sha}
             rows.append(row)
+            # ── 목표 디스크 재현율 70/80%: 평활화 규칙별로 holdout 오탐이 가장 적은 규칙을 고르고,
+            #    임계값은 (a) holdout 확률값 그대로, (b) holdout 경보 행 비율을 Q4에 적용, (c) 9월 holdout 확률값,
+            #    (d) 9월 holdout 경보 행 비율을 Q4에 적용. (e) Q4-oracle은 참고용.
+            sep_df = hold_df[sep_mask].reset_index(drop=True)
+            hs_sep = hs[sep_mask]
+            for tgt in (0.7, 0.8):
+                best_t = None
+                for k2, n2 in C.SMOOTH_RULES:
+                    sh2 = C.smooth_scores(hold_df, hs, k2, n2)
+                    t2 = C.threshold_for_drive_recall(hold_df, sh2, tgt)
+                    hm2 = C.evaluate(hold_df, hs, t2, pred=sh2 >= t2)
+                    c2 = (hm2["false_alarms_per_1000_drive_days"], k2, n2, t2)
+                    if best_t is None or c2[:2] < best_t[:2]:
+                        best_t = c2
+                _, k2, n2, thr_h = best_t
+                sh2 = C.smooth_scores(hold_df, hs, k2, n2)
+                sv2 = C.smooth_scores(va, vs, k2, n2)
+                ss2 = C.smooth_scores(sep_df, hs_sep, k2, n2)
+                thr_s = C.threshold_for_drive_recall(sep_df, ss2, tgt)
+                methods = {"holdout_prob": thr_h,
+                           "holdout_rate": rate_threshold(sv2, alarm_rate(sh2, thr_h)),
+                           "lastmonth_prob": thr_s,
+                           "lastmonth_rate": rate_threshold(sv2, alarm_rate(ss2, thr_s)),
+                           "q4_oracle": C.threshold_for_drive_recall(va, sv2, tgt)}
+                for meth, tt in methods.items():
+                    mm = C.evaluate(va, vs, tt, pred=sv2 >= tt)
+                    fa_set = alarmed_healthy(va, sv2 >= tt)
+                    target_rows.append({"horizon": H, "sampling": sampling, "model": kind, "target_recall": tgt,
+                                        "rule_k_of_n": f"{k2}/{n2}", "threshold_method": meth, "threshold": tt,
+                                        "q4_drive_recall_H": mm["drive_recall_H"], "q4_drive_recall_7d": mm["drive_recall_7d"],
+                                        "q4_fa_per_1000": mm["false_alarms_per_1000_drive_days"],
+                                        "q4_healthy_alarmed": mm["cm_drives"]["FP_healthy_alarmed"],
+                                        "pr_auc": mm["pr_auc"], "lead_time_days_median": mm["lead_time_days_median"],
+                                        **{f"rows_{x}": y for x, y in mm["cm_rows"].items()},
+                                        **{f"drives_{x}": y for x, y in mm["cm_drives"].items()},
+                                        "fa_drives_failed_2026q1": len(fa_set & q1_failed), "commit": sha})
+                    print(f"      tgt={tgt:.0%} {meth:<15} rule {k2}/{n2} recall_H={mm['drive_recall_H']:.3f} "
+                          f"FA={mm['false_alarms_per_1000_drive_days']:.2f} healthy={mm['cm_drives']['FP_healthy_alarmed']} "
+                          f"lead={mm['lead_time_days_median']}", flush=True)
+            pd.DataFrame(target_rows).to_csv(C.RESULTS_DIR / "model_selection_grid_target.csv", index=False)
             name = f"grid06_h{H}_{sampling}_{kind}"
             C.save_model(m, name, {"round": "model_selection_grid", "commit": sha, "model": kind, "sampling": sampling,
                 "feature_set": "extended", "feature_list_name": "full", "base_features": base_feats, "features": feats,
