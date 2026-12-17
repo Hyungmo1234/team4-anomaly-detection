@@ -102,3 +102,11 @@ Q4-oracle FA@70% (H일 안 포착 기준): H=30 1:10 LR 11.84, H=30 1:20 LR 12.3
 - 14_ensembles.py: (1) H30 LR+HistGB+XGB 순위 평균, (2) H7+H14+H30 LR 순위 평균(7일 창으로 평가), (3) H30 LR 배깅 K=5, (4) H30 OOF 스태킹 LR.
 - run_13_full_boost.bat, 노트북 13_full_boost_and_ensembles.ipynb (Run All).
 - 박스에서는 --smoke 300 (디스크 300대)으로 동작만 확인했다. 스모크 결과는 커밋하지 않았다. 전체 데이터 결과는 아직 없다.
+
+## PC 실행 결과 — 전체 데이터 부스팅 (13)와 앙상블 (14) (실행 커밋 9244ecd, 결과 커밋은 이번 커밋)
+- 형모 님 PC(Windows)에서 2026-12-17 16:08~16:45 KST 노트북 13_full_boost_and_ensembles.ipynb를 커밋 9244ecd로 실행했다 (python -m jupyter nbconvert --execute). 오류 없이 끝났다.
+- 설정 그대로: 전체 데이터(학습 행 3,984,688), 특성 98개, holdout 임계값 선택, 2025 Q4 검증. GradientBoosting(H=7)은 기본값대로 건너뛰었다.
+- (A) Q4-oracle FA@70: H30 XGB 7.86, H14 XGB 8.65, H7 XGB 9.77, H30 HistGB 10.23, H14 HistGB 12.03, H7 HistGB 13.22. 기준 H30 1:10 LR 11.84.
+- (B) Q4-oracle FA@70: 스태킹 11.30, LR 배깅 K=5 12.31, H30 순위 평균 13.65, H 교차 LR 순위 평균 18.08.
+- holdout 고정 70% 임계값은 Q4에서 재현율 38~60%에 그쳤다.
+- 결과: results/summary_13_14.csv, results/full_boost_all.csv, results/ensembles_b.csv. 실행된 노트북: 13_full_boost_and_ensembles_executed.ipynb. 모델 파일은 PC에만 있다.
