@@ -1,0 +1,15 @@
+horizon_days,leaf,rule,rows,drives,pos_rows,p_fail_within_H,lift,failed_drives_flagged_60d,share_of_q4_failures,lead_time_median_days
+30,23,smart_197_raw > 0.5 AND smart_5_raw > 3.5 AND smart_3_normalized <= 170.5 AND smart_199_raw > 2,422,6,30,0.07109004739336493,43.110046364599235,1,0.005319148936170213,40.0
+30,10,smart_197_raw <= 0.5 AND smart_3_normalized > 226.5 AND smart_193_raw <= 550.5,515,8,34,0.06601941747572816,40.03514208668413,2,0.010638297872340425,33.0
+30,11,smart_197_raw <= 0.5 AND smart_3_normalized > 226.5 AND smart_193_raw > 550.5,3855,53,117,0.030350194552529183,18.404802673633572,5,0.026595744680851064,25.0
+30,26,smart_197_raw > 0.5 AND smart_5_raw > 3.5 AND smart_3_normalized > 170.5 AND smart_3_normalized > 173.5,2808,35,72,0.02564102564102564,15.549093646034937,3,0.015957446808510637,52.0
+30,22,smart_197_raw > 0.5 AND smart_5_raw > 3.5 AND smart_3_normalized <= 170.5 AND smart_199_raw <= 2,80227,1092,1826,0.02276041731586623,13.802250550422327,95,0.5053191489361702,29.0
+30,16,smart_197_raw > 0.5 AND smart_5_raw <= 3.5 AND smart_192_raw <= 2834 AND smart_198_raw > 2.5,47095,712,678,0.014396432742329334,8.730207754293573,38,0.20212765957446807,34.0
+30,15,smart_197_raw > 0.5 AND smart_5_raw <= 3.5 AND smart_192_raw <= 2834 AND smart_198_raw <= 2.5,51202,839,224,0.00437482910823796,2.6529604720862703,22,0.11702127659574468,25.5
+30,19,smart_197_raw > 0.5 AND smart_5_raw <= 3.5 AND smart_192_raw > 2834 AND smart_192_raw > 2966,6205,90,26,0.00419016921837228,2.5409800091989405,2,0.010638297872340425,25.0
+30,7,smart_197_raw <= 0.5 AND smart_3_normalized <= 226.5 AND smart_196_raw > 0.5 AND smart_5_raw <= 143,27033,411,33,0.0012207302186216845,0.7402686909498377,3,0.015957446808510637,7.0
+30,18,smart_197_raw > 0.5 AND smart_5_raw <= 3.5 AND smart_192_raw > 2834 AND smart_192_raw <= 2966,5144,84,5,0.0009720062208398134,0.5894388143423043,1,0.005319148936170213,22.0
+30,4,smart_197_raw <= 0.5 AND smart_3_normalized <= 226.5 AND smart_196_raw <= 0.5 AND smart_198_raw <= 3,2228982,24485,1009,0.0004526730139588386,0.2745075483180756,50,0.26595744680851063,38.0
+30,5,smart_197_raw <= 0.5 AND smart_3_normalized <= 226.5 AND smart_196_raw <= 0.5 AND smart_198_raw > 3,2445,39,0,0.0,0.0,0,0.0,
+30,8,smart_197_raw <= 0.5 AND smart_3_normalized <= 226.5 AND smart_196_raw > 0.5 AND smart_5_raw > 143,1510,18,0,0.0,0.0,0,0.0,
+30,25,smart_197_raw > 0.5 AND smart_5_raw > 3.5 AND smart_3_normalized > 170.5 AND smart_3_normalized <= 173.5,962,15,0,0.0,0.0,0,0.0,

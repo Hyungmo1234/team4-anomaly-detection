@@ -17,7 +17,7 @@ smart_12_raw,smart_12_raw_max30,True,1.0,False
 smart_12_raw,smart_4_raw_max30,False,0.9999510281498843,False
 smart_22_raw,smart_22_raw_max30,False,0.9999999999998933,False
 smart_192_normalized,smart_192_raw,False,-0.9867959154762546,True
-smart_192_normalized,smart_193_normalized,False,1.0,False
+smart_192_normalized,smart_193_normalized,True,1.0,False
 smart_192_normalized,smart_193_raw,False,-0.986795929649021,False
 smart_192_normalized,smart_192_raw_max30,False,-0.9867959154762546,False
 smart_192_normalized,smart_193_raw_max30,False,-0.986795929649021,False
@@ -50,7 +50,7 @@ smart_12_raw_ever,smart_192_raw_ever,True,1.0,False
 smart_12_raw_ever,smart_193_raw_ever,True,1.0,False
 smart_12_raw_ever,smart_194_raw_ever,True,1.0,False
 smart_12_raw_ever,smart_4_raw_ever,True,1.0,False
-smart_192_raw_d7,smart_193_raw_d7,False,1.0,False
+smart_192_raw_d7,smart_193_raw_d7,True,1.0,False
 smart_192_raw_d30,smart_193_raw_d30,False,0.9999999996164581,False
 smart_192_raw_max30,smart_193_raw_max30,False,0.999999999915755,False
 smart_192_raw_ever,smart_193_raw_ever,True,1.0,False

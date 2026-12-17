@@ -1,0 +1,42 @@
+# 전조 결정트리 (깊이 3) — 학습: 2025 Q2+Q3 매칭 짝, 고장 7~36일 전 vs 정상 같은 날
+# 확률: 2025 Q4 실제 비율에서 그 규칙에 맞는 디스크·일 중 fail_within_30d=1 비율 (기준 0.00165), commit de2b8d58d36bb8cafebc0bd4ed9778366438d993-dirty
+
+|--- smart_197_raw <= 0.500
+|   |--- smart_3_normalized <= 226.500
+|   |   |--- smart_196_raw <= 0.500
+|   |   |   |--- class: 0
+|   |   |--- smart_196_raw >  0.500
+|   |   |   |--- class: 1
+|   |--- smart_3_normalized >  226.500
+|   |   |--- smart_193_normalized <= 98.500
+|   |   |   |--- class: 1
+|   |   |--- smart_193_normalized >  98.500
+|   |   |   |--- class: 1
+|--- smart_197_raw >  0.500
+|   |--- smart_5_raw <= 3.500
+|   |   |--- smart_192_raw <= 2834.500
+|   |   |   |--- class: 1
+|   |   |--- smart_192_raw >  2834.500
+|   |   |   |--- class: 0
+|   |--- smart_5_raw >  3.500
+|   |   |--- smart_3_normalized <= 170.500
+|   |   |   |--- class: 1
+|   |   |--- smart_3_normalized >  170.500
+|   |   |   |--- class: 1
+
+IF smart_197_raw <= 0.5 AND smart_3_normalized > 226.5 AND smart_193_normalized <= 98.5
+   → Q4 P(고장 30일 안) 10.482% (x63.6), 353행 / 7대, 고장 2대 포착 (Q4 고장의 1%), 선행 중앙값 17.5일
+IF smart_197_raw <= 0.5 AND smart_3_normalized > 226.5 AND smart_193_normalized > 98.5
+   → Q4 P(고장 30일 안) 2.838% (x17.2), 4,017행 / 55대, 고장 6대 포착 (Q4 고장의 3%), 선행 중앙값 30.5일
+IF smart_197_raw > 0.5 AND smart_5_raw > 3.5 AND smart_3_normalized <= 170.5
+   → Q4 P(고장 30일 안) 2.301% (x14.0), 80,649행 / 1,098대, 고장 96대 포착 (Q4 고장의 51%), 선행 중앙값 29.0일
+IF smart_197_raw > 0.5 AND smart_5_raw > 3.5 AND smart_3_normalized > 170.5
+   → Q4 P(고장 30일 안) 1.910% (x11.6), 3,770행 / 48대, 고장 3대 포착 (Q4 고장의 2%), 선행 중앙값 52.0일
+IF smart_197_raw > 0.5 AND smart_5_raw <= 3.5 AND smart_192_raw <= 2834
+   → Q4 P(고장 30일 안) 0.918% (x5.6), 98,297행 / 1,417대, 고장 53대 포착 (Q4 고장의 28%), 선행 중앙값 29.0일
+IF smart_197_raw > 0.5 AND smart_5_raw <= 3.5 AND smart_192_raw > 2834
+   → Q4 P(고장 30일 안) 0.273% (x1.7), 11,349행 / 150대, 고장 2대 포착 (Q4 고장의 1%), 선행 중앙값 27.5일
+IF smart_197_raw <= 0.5 AND smart_3_normalized <= 226.5 AND smart_196_raw > 0.5
+   → Q4 P(고장 30일 안) 0.116% (x0.7), 28,543행 / 428대, 고장 3대 포착 (Q4 고장의 2%), 선행 중앙값 7.0일
+IF smart_197_raw <= 0.5 AND smart_3_normalized <= 226.5 AND smart_196_raw <= 0.5
+   → Q4 P(고장 30일 안) 0.045% (x0.3), 2,231,427행 / 24,522대, 고장 50대 포착 (Q4 고장의 27%), 선행 중앙값 38.0일

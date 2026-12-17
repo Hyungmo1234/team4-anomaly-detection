@@ -1,0 +1,36 @@
+{
+ "fa_drives": 304,
+ "failed_in_2026_q1": 50,
+ "absent_in_2026_q1": 11,
+ "failed_within_30d_of_q4_end": 12,
+ "failed_within_7d_of_q4_end": 4,
+ "pending_cluster": {
+  "n": 291,
+  "failed_q1": 49
+ },
+ "by_cluster": {
+  "A_pending(197/198)>0 but survived": {
+   "n": 291,
+   "in_q1": 280,
+   "failed_q1": 49
+  },
+  "B_reallocated(5/196)>0 but survived": {
+   "n": 5,
+   "in_q1": 5,
+   "failed_q1": 0
+  },
+  "F_other": {
+   "n": 8,
+   "in_q1": 8,
+   "failed_q1": 1
+  }
+ },
+ "q4_healthy_all_failed_q1_rate": 0.006986286178981998,
+ "q4_healthy_all": 27053,
+ "failure_month": {
+  "2026-01": 12,
+  "2026-02": 18,
+  "2026-03": 20
+ },
+ "gone_before_q4_end_and_absent_q1": 11
+}

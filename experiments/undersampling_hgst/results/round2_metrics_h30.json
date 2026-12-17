@@ -1,0 +1,198 @@
+{
+ "round": 2,
+ "commit": "de2b8d58d36bb8cafebc0bd4ed9778366438d993-dirty",
+ "horizon_days": 30,
+ "label_name": "fail_within_30d",
+ "k": 5,
+ "train": {
+  "failed_drives": 313,
+  "control_drives_total": 1565,
+  "rows_total_over_sets": 274420,
+  "sets": [
+   {
+    "set": 1,
+    "pairs": 313,
+    "age_gap_median_h": 0.0
+   },
+   {
+    "set": 2,
+    "pairs": 313,
+    "age_gap_median_h": 0.0
+   },
+   {
+    "set": 3,
+    "pairs": 313,
+    "age_gap_median_h": 0.0
+   },
+   {
+    "set": 4,
+    "pairs": 313,
+    "age_gap_median_h": 0.0
+   },
+   {
+    "set": 5,
+    "pairs": 313,
+    "age_gap_median_h": 0.0
+   }
+  ]
+ },
+ "thresholds": {
+  "best_f1": 0.6220100017436814,
+  "fa1": 0.798622546804854
+ },
+ "holdout": {
+  "rows": 996255,
+  "pos_rows": 1872,
+  "drives": 5524,
+  "failed_drives": 79,
+  "threshold": 0.6220100017436814,
+  "recall": 0.22382478632478633,
+  "precision": 0.10727086533538147,
+  "pr_auc": 0.07165761767340449,
+  "roc_auc": 0.9234331443242333,
+  "false_alarms_per_1000_drive_days": 3.5001079041008576,
+  "pos_rate_baseline_pr_auc": 0.0018790369935408103,
+  "cm_rows": {
+   "TP": 419,
+   "FP": 3487,
+   "FN": 1453,
+   "TN": 990896
+  },
+  "f1": 0.14503288335064035,
+  "drive_recall_7d": 0.5189873417721519,
+  "drive_recall_30d": 0.5443037974683544,
+  "drive_recall_H": 0.5443037974683544,
+  "fa_healthy_per_1000_drive_days": 3.1086418637798556,
+  "horizon_days": 30,
+  "lead_time_days_median": 13.0,
+  "lead_time_days_mean": 14.95348834991455,
+  "healthy_drive_alarm_rate": 0.014141414141414142,
+  "cm_drives": {
+   "TP_caught_7d": 41,
+   "FN_missed": 38,
+   "caught_30d": 43,
+   "FP_healthy_alarmed": 77,
+   "TN_healthy_quiet": 5368
+  }
+ },
+ "valid": {
+  "EasyEnsemble(K=5) @best_f1": {
+   "rows": 2344375,
+   "pos_rows": 3860,
+   "drives": 25680,
+   "failed_drives": 179,
+   "threshold": 0.6220100017436814,
+   "recall": 0.19533678756476683,
+   "precision": 0.06454926804211968,
+   "pr_auc": 0.031744699461112115,
+   "roc_auc": 0.843854043061401,
+   "false_alarms_per_1000_drive_days": 4.660943748333778,
+   "pos_rate_baseline_pr_auc": 0.001646494268195148,
+   "cm_rows": {
+    "TP": 754,
+    "FP": 10927,
+    "FN": 3106,
+    "TN": 2329588
+   },
+   "f1": 0.09703365291808765,
+   "drive_recall_7d": 0.3575418994413408,
+   "drive_recall_30d": 0.39664804469273746,
+   "drive_recall_H": 0.39664804469273746,
+   "fa_healthy_per_1000_drive_days": 4.56752865902426,
+   "horizon_days": 30,
+   "lead_time_days_median": 17.0,
+   "lead_time_days_mean": 15.380281448364258,
+   "healthy_drive_alarm_rate": 0.017293439472961844,
+   "cm_drives": {
+    "TP_caught_7d": 64,
+    "FN_missed": 115,
+    "caught_30d": 71,
+    "FP_healthy_alarmed": 441,
+    "TN_healthy_quiet": 25060
+   }
+  },
+  "EasyEnsemble(K=5) @FA<=1": {
+   "rows": 2344375,
+   "pos_rows": 3860,
+   "drives": 25680,
+   "failed_drives": 179,
+   "threshold": 0.798622546804854,
+   "recall": 0.08212435233160621,
+   "precision": 0.0766441005802708,
+   "pr_auc": 0.031744699461112115,
+   "roc_auc": 0.843854043061401,
+   "false_alarms_per_1000_drive_days": 1.6290055985070648,
+   "pos_rate_baseline_pr_auc": 0.001646494268195148,
+   "cm_rows": {
+    "TP": 317,
+    "FP": 3819,
+    "FN": 3543,
+    "TN": 2336696
+   },
+   "f1": 0.0792896448224112,
+   "drive_recall_7d": 0.16759776536312848,
+   "drive_recall_30d": 0.1787709497206704,
+   "drive_recall_H": 0.1787709497206704,
+   "fa_healthy_per_1000_drive_days": 1.5953079178885632,
+   "horizon_days": 30,
+   "lead_time_days_median": 14.5,
+   "lead_time_days_mean": 13.875,
+   "healthy_drive_alarm_rate": 0.004940982706560527,
+   "cm_drives": {
+    "TP_caught_7d": 30,
+    "FN_missed": 149,
+    "caught_30d": 32,
+    "FP_healthy_alarmed": 126,
+    "TN_healthy_quiet": 25375
+   }
+  },
+  "Rule(5/187/197/198>0)": {
+   "rows": 2344375,
+   "pos_rows": 3860,
+   "drives": 25680,
+   "failed_drives": 179,
+   "threshold": 0.5,
+   "recall": 0.7155440414507772,
+   "precision": 0.01240980203624992,
+   "pr_auc": 0.009348114727711146,
+   "roc_auc": 0.8108156884651809,
+   "false_alarms_per_1000_drive_days": 93.75803785657158,
+   "pos_rate_baseline_pr_auc": 0.001646494268195148,
+   "cm_rows": {
+    "TP": 2762,
+    "FP": 219804,
+    "FN": 1098,
+    "TN": 2120711
+   },
+   "f1": 0.024396491568989424,
+   "drive_recall_7d": 0.776536312849162,
+   "drive_recall_30d": 0.7821229050279329,
+   "drive_recall_H": 0.7821229050279329,
+   "fa_healthy_per_1000_drive_days": 93.0316182351373,
+   "horizon_days": 30,
+   "lead_time_days_median": 28.5,
+   "lead_time_days_mean": 22.292856216430664,
+   "healthy_drive_alarm_rate": 0.10156464452374417,
+   "cm_drives": {
+    "TP_caught_7d": 139,
+    "FN_missed": 40,
+    "caught_30d": 140,
+    "FP_healthy_alarmed": 2590,
+    "TN_healthy_quiet": 22911
+   }
+  }
+ },
+ "pr_auc_by_ensemble_size": {
+  "holdout": {
+   "1": 0.07641837312723339,
+   "3": 0.07119998142573317,
+   "5": 0.07165761767340449
+  },
+  "valid": {
+   "1": 0.030873148873959828,
+   "3": 0.031874184922535694,
+   "5": 0.031744699461112115
+  }
+ },
+ "elapsed_sec": 80
+}

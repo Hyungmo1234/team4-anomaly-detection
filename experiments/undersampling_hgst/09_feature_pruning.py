@@ -36,9 +36,16 @@ def main():
     sha = C.git_sha()
     C.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     C.set_horizon(7)
+    import gc
+    # 메모리 절약: 선택 단계에서는 학습 분기만 올린다 (Q4는 확인 실험 때 따로 올림)
+    t_load = time.time()
     tr, base_feats, feats = C.prepare_ext(C.TRAIN_QUARTERS)
-    va, _, _ = C.prepare_ext([C.VALID_QUARTER], base_feats, history=[C.TRAIN_QUARTERS[-1]])
-    print(f"[commit] {sha} features={len(feats)} ({time.time()-t0:.0f}s)")
+    for c in feats:
+        tr[c] = tr[c].astype("float32")
+    gc.collect()
+    timing = {"load_train_sec": round(time.time() - t_load, 1)}
+    t_sel0 = time.time()
+    print(f"[commit] {sha} features={len(feats)} ({time.time()-t0:.0f}s)", flush=True)
 
     # ── 열 성질 (학습 분기) ──
     info = []
@@ -57,7 +64,8 @@ def main():
     pairs = []
     for i, a in enumerate(feats):
         for b in feats[i + 1:]:
-            exact = tr[a].equals(tr[b])
+            exact = bool((samp[a].fillna(-1e30) == samp[b].fillna(-1e30)).all()) and \
+                bool((tr[a].isna() == tr[b].isna()).all())
             r = corr.loc[a, b]
             if exact or (pd.notna(r) and abs(r) > 0.98):
                 norm_raw = (a.replace("_normalized", "") == b.replace("_raw", "")) and \
@@ -82,15 +90,23 @@ def main():
     info["mean_abs_shap"] = np.abs(sv).mean(axis=0)
 
     # 순열 중요도: 학습 분기 holdout(실제 비율)에서만 계산 — Q4는 선택에 쓰지 않는다
+    # 메모리·시간 절약: 양성 행 전부 + 음성 행 무작위 100,000개
     hold_all = tr[tr["serial_number"].isin(hold)]
-    vs = hold_all.sample(min(300_000, len(hold_all)), random_state=C.SEED).reset_index(drop=True)
+    pos_h = hold_all[hold_all["label"] == 1]
+    neg_h = hold_all[hold_all["label"] == 0]
+    vs = pd.concat([pos_h, neg_h.sample(min(100_000, len(neg_h)), random_state=C.SEED)]).reset_index(drop=True)
+    del hold_all, pos_h, neg_h
     base_ap = average_precision_score(vs["label"], m.predict_proba(vs[feats])[:, 1])
     rng = np.random.default_rng(C.SEED)
     perm = []
-    for c in feats:
-        X = vs[feats].copy()
-        X[c] = rng.permutation(X[c].to_numpy())
+    X = vs[feats].copy()
+    for c in feats:          # 한 열만 섞었다가 되돌린다 (복사본 하나로 충분)
+        orig = X[c].to_numpy().copy()
+        X[c] = rng.permutation(orig)
         perm.append(base_ap - average_precision_score(vs["label"], m.predict_proba(X)[:, 1]))
+        X[c] = orig
+    del X, vs
+    gc.collect()
     info["perm_pr_auc_drop_train_holdout"] = perm
     t_sel_importance = time.time() - t0
     print(f"[importance] done ({time.time()-t0:.0f}s)")
@@ -131,7 +147,7 @@ def main():
             del drop_base[c]
     drop = {c: drop_base[base_of(c)] + ("" if base_of(c) == c else f" (base {base_of(c)})")
             for c in feats if base_of(c) in drop_base}
-    t_selection = time.time() - t0
+    t_selection = time.time() - t_sel0
     info["drop_reason"] = info["feature"].map(drop).fillna("")
     info["base_gain"] = info["base"].map(agg.gain)
     info["keep_reduced"] = info["drop_reason"] == ""
@@ -146,8 +162,14 @@ def main():
 
     # ── 확인 실험: H=7, 1:10, 전체 vs 축소 ──
     hold_df = tr[tr["serial_number"].isin(hold)].reset_index(drop=True)
+    train = train[["label"] + feats].copy()
+    del tr
+    gc.collect()
+    t_load = time.time()
+    va, _, _ = C.prepare_ext([C.VALID_QUARTER], base_feats, history=[C.TRAIN_QUARTERS[-1]])
+    timing["load_q4_sec"] = round(time.time() - t_load, 1)
     rows = []
-    timing = {"selection_sec": round(t_selection, 1)}
+    timing["selection_sec"] = round(t_selection, 1)
     for setname, fl in (("full", feats), ("reduced", reduced)):
         for kind in ("lgbm", "logreg"):
             t1 = time.time()
@@ -173,11 +195,15 @@ def main():
             sv_ = C.smooth_scores(va, vs_, k, n)
             vm = C.evaluate(va, vs_, thr, pred=sv_ >= thr)
             eval_sec = time.time() - t2
+            # 참고: Q4에서 직접 FA<=1이 되도록 임계값을 잡았을 때의 디스크 재현율 (같은 평활화 규칙)
+            thr_q4 = C.threshold_for_fa(va, sv_, 1.0)
+            vm_q4 = C.evaluate(va, vs_, thr_q4, pred=sv_ >= thr_q4)
             rows.append({"features": setname, "n_features": len(fl), "model": kind, "rule": f"{k}/{n}",
                          "drive_recall_H": vm["drive_recall_H"], "drive_recall_7d": vm["drive_recall_7d"],
                          "false_alarms_per_1000_drive_days": vm["false_alarms_per_1000_drive_days"],
                          "pr_auc": vm["pr_auc"], "lead_time_days_median": vm["lead_time_days_median"],
                          "fit_sec": round(fit_sec, 1), "q4_eval_sec": round(eval_sec, 1),
+                         "q4_drive_recall_at_fa1_oracle": vm_q4["drive_recall_H"],
                          **{f"rows_{a}": b for a, b in vm["cm_rows"].items()},
                          **{f"drives_{a}": b for a, b in vm["cm_drives"].items()}})
             print("  ", rows[-1])
