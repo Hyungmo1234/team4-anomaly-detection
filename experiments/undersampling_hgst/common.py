@@ -294,6 +294,8 @@ def evaluate(df: pd.DataFrame, score: np.ndarray, thr: float, lead_window: int =
         "false_alarms_per_1000_drive_days": fp / max(len(y), 1) * 1000,
         "pos_rate_baseline_pr_auc": float(y.mean()),
     }
+    # 행(디스크·일) 기준 혼동행렬: 양성 = 고장 전 7일 안의 날
+    out["cm_rows"] = {"TP": tp, "FP": fp, "FN": fn, "TN": int(len(y) - tp - fp - fn)}
     out["f1"] = 2 * out["recall"] * out["precision"] / max(out["recall"] + out["precision"], 1e-12)
     d = pd.DataFrame({"s": df["serial_number"].astype(str).to_numpy(), "pred": pred, "y": y,
                       "dtf": df["days_to_failure"].to_numpy(), "failed": df["is_failed_drive"].to_numpy()})
@@ -305,8 +307,31 @@ def evaluate(df: pd.DataFrame, score: np.ndarray, thr: float, lead_window: int =
     out["lead_time_days_median"] = float(early.median()) if len(early) else None
     out["lead_time_days_mean"] = float(early.mean()) if len(early) else None
     hd = d[~d["failed"]]
-    out["healthy_drive_alarm_rate"] = float(hd.groupby("s")["pred"].any().mean()) if len(hd) else None
+    h_alarm = hd.groupby("s")["pred"].any()
+    out["healthy_drive_alarm_rate"] = float(h_alarm.mean()) if len(hd) else None
+    # 디스크 기준 혼동행렬
+    #   고장 디스크: 고장 전 7일 안에 한 번이라도 경보 = 잡음(TP), 아니면 놓침(FN)
+    #   정상 디스크: 기간 중 한 번이라도 경보 = 오경보(FP), 한 번도 없음 = 정상(TN)
+    n_fd = int(fd["s"].nunique())
+    out["cm_drives"] = {"TP_caught_7d": int(len(caught)), "FN_missed": n_fd - int(len(caught)),
+                        "FP_healthy_alarmed": int(h_alarm.sum()), "TN_healthy_quiet": int((~h_alarm).sum())}
     return out
+
+
+def format_confusion(name: str, m: dict) -> str:
+    """혼동행렬 두 개(행 기준, 디스크 기준)를 읽기 쉬운 표로 만든다."""
+    r, d = m["cm_rows"], m["cm_drives"]
+    w = max(len(f"{v:,}") for v in list(r.values()) + list(d.values())) + 2
+    f = lambda v: f"{v:>{w},}"
+    return "\n".join([
+        f"── {name}  (threshold={m['threshold']:.4f})",
+        f"  [행 기준: 디스크·일]          예측 경보     예측 정상",
+        f"    실제 고장 전 7일 (양성)  {f(r['TP'])}  {f(r['FN'])}",
+        f"    실제 그 외 (음성)        {f(r['FP'])}  {f(r['TN'])}",
+        f"  [디스크 기준]                 경보 있음     경보 없음",
+        f"    고장 디스크 (7일 안)     {f(d['TP_caught_7d'])}  {f(d['FN_missed'])}",
+        f"    정상 디스크 (기간 중)    {f(d['FP_healthy_alarmed'])}  {f(d['TN_healthy_quiet'])}",
+    ])
 
 
 def rule_score(df: pd.DataFrame) -> np.ndarray:

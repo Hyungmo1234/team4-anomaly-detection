@@ -71,6 +71,8 @@ def main():
             "false_alarms_per_1000_drive_days", "drive_recall_7d", "lead_time_days_median",
             "healthy_drive_alarm_rate"]
     print(pd.DataFrame({"model": {k: m[k] for k in keys}, "rule(5/187/197/198>0)": {k: rule[k] for k in keys}}).round(4).to_string())
+    print(C.format_confusion(f"{meta['name']} @ {a.threshold}", m))
+    print(C.format_confusion("rule(5/187/197/198>0)", rule))
     tag = "_".join(Path(d).name.replace(".csv.gz", "") for d in a.data)
     C.save_json({"model": m, "rule_baseline": rule}, f"validate_{meta['name']}_{tag}_{a.threshold}.json")
 

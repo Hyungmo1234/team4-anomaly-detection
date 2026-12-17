@@ -103,12 +103,17 @@ def main():
         "pr_auc_by_ensemble_size": {"holdout": curve, "valid": curve_valid},
         "elapsed_sec": round(time.time() - t0)}
     C.save_json(out, "round2_metrics.json")
-    pd.DataFrame([{"split": C.VALID_QUARTER, "model": k, **v} for k, v in valid.items()] +
-                 [{"split": "holdout", "model": f"EasyEnsemble(K={len(models)})", **hold_metrics}]
+    flat = lambda v: {**{k: x for k, x in v.items() if not k.startswith("cm_")},
+                      **{f"rows_{a}": b for a, b in v["cm_rows"].items()},
+                      **{f"drives_{a}": b for a, b in v["cm_drives"].items()}}
+    pd.DataFrame([{"split": C.VALID_QUARTER, "model": k, **flat(v)} for k, v in valid.items()] +
+                 [{"split": "holdout", "model": f"EasyEnsemble(K={len(models)})", **flat(hold_metrics)}]
                  ).to_csv(C.RESULTS_DIR / "round2_metrics.csv", index=False)
     cols = ["recall", "precision", "f1", "pr_auc", "false_alarms_per_1000_drive_days",
             "drive_recall_7d", "lead_time_days_median", "healthy_drive_alarm_rate"]
     print(pd.DataFrame(valid).T[cols].round(4).to_string())
+    for k, v in valid.items():
+        print(C.format_confusion(f"{C.VALID_QUARTER} {k}", v))
     print("PR-AUC by K:", curve_valid, f"({time.time()-t0:.0f}s)")
 
 

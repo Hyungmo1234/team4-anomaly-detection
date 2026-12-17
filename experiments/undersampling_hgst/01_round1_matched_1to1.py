@@ -115,12 +115,17 @@ def main():
            "round2_rule": f"Q4 PR-AUC < {WEAK_PR_AUC} or drive_recall_7d < {WEAK_DRIVE_RECALL}",
            "elapsed_sec": round(time.time() - t0)}
     C.save_json(out, "round1_metrics.json")
-    rows = [{"split": "holdout", "model": k, **v} for k, v in hold_metrics.items()] + \
-           [{"split": C.VALID_QUARTER, "model": k, **v} for k, v in valid_metrics.items()]
+    flat = lambda v: {**{k: x for k, x in v.items() if not k.startswith("cm_")},
+                      **{f"rows_{a}": b for a, b in v["cm_rows"].items()},
+                      **{f"drives_{a}": b for a, b in v["cm_drives"].items()}}
+    rows = [{"split": "holdout", "model": k, **flat(v)} for k, v in hold_metrics.items()] + \
+           [{"split": C.VALID_QUARTER, "model": k, **flat(v)} for k, v in valid_metrics.items()]
     pd.DataFrame(rows).to_csv(C.RESULTS_DIR / "round1_metrics.csv", index=False)
     cols = ["recall", "precision", "f1", "pr_auc", "false_alarms_per_1000_drive_days",
             "drive_recall_7d", "lead_time_days_median", "healthy_drive_alarm_rate"]
     print(pd.DataFrame(valid_metrics).T[cols].round(4).to_string())
+    for k, v in valid_metrics.items():
+        print(C.format_confusion(f"{C.VALID_QUARTER} {k}", v))
     print(f"round2_needed={weak}  ({time.time()-t0:.0f}s)")
 
 
