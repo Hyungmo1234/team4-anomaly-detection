@@ -8,10 +8,10 @@ for /f %%s in ('git rev-parse HEAD') do set SHA=%%s
 echo %SHA%> logs\run_sha.txt
 if not exist ..\..\data\hgst\2025_Q4_HGST.csv.gz python 00_prepare_hgst.py > logs\run_00.log 2>&1
 for %%H in (7 14 30) do (
-  python 01_round1_matched_1to1.py --horizon %%H > logs\run_01_h%%H.log 2>&1
-  python 02_round2_easyensemble.py --horizon %%H > logs\run_02_h%%H.log 2>&1
-  python 03_validate_saved_model.py --model models\round1_lgbm_h%%H.joblib --data ..\..\data\hgst\2025_Q4_HGST.csv.gz > logs\run_03_h%%H.log 2>&1
-  python 04_precursor_analysis.py --horizon %%H > logs\run_04_h%%H.log 2>&1
+  python -u 01_round1_matched_1to1.py --horizon %%H > logs\run_01_h%%H.log 2>&1
+  python -u 02_round2_easyensemble.py --horizon %%H > logs\run_02_h%%H.log 2>&1
+  python -u 03_validate_saved_model.py --model models\round1_lgbm_h%%H.joblib --data ..\..\data\hgst\2025_Q4_HGST.csv.gz > logs\run_03_h%%H.log 2>&1
+  python -u 04_precursor_analysis.py --horizon %%H > logs\run_04_h%%H.log 2>&1
 )
 python 05_compare_horizons.py > logs\run_05.log 2>&1
 echo done> logs\done.txt

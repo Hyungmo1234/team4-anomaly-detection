@@ -65,20 +65,38 @@ RULE_COLS = ["smart_5_raw", "smart_187_raw", "smart_197_raw", "smart_198_raw"]
 
 
 # ── 1. 로딩 ───────────────────────────────────────────────────
-def load_quarters(quarters: list[str]) -> pd.DataFrame:
-    """분기 csv.gz를 읽어 하나로 합친다. 메모리를 아끼려고 SMART 값은 float32."""
+def load_quarters(quarters: list[str], columns: list[str] | None = None,
+                  tail_days: dict | None = None) -> pd.DataFrame:
+    """분기 csv.gz를 읽어 하나로 합친다 (메모리 절약형).
+    - SMART 값은 float32, 50만 행씩 나눠 읽는다.
+    - columns: 필요한 SMART 열만 읽기 (없으면 전부 읽고, 파일 전체가 빈 열은 버림)
+    - tail_days: {분기이름: 일수} — 그 분기는 마지막 N일만 남긴다 (Q4 특성 계산용 Q3 꼬리)"""
     frames = []
     for q in quarters:
         # '2025_Q4' 같은 분기 이름이면 data/hgst/ 에서 찾고, 파일 경로를 주면 그 파일을 그대로 읽는다
         path = Path(q) if str(q).endswith((".csv", ".csv.gz")) else DATA_DIR / f"{q}_HGST.csv.gz"
+        name = Path(str(q)).name
         head = pd.read_csv(path, nrows=0).columns
-        smart = [c for c in head if c.startswith("smart_")]
-        df = pd.read_csv(path, usecols=META + smart,
-                         dtype={c: "float32" for c in smart} | {"failure": "int8"},
-                         parse_dates=["date"])
-        df["quarter"] = Path(str(q)).name
+        smart = [c for c in head if c.startswith("smart_") and (columns is None or c in columns)]
+        keep_n = (tail_days or {}).get(name) or (tail_days or {}).get(str(q))
+        parts = []
+        for ch in pd.read_csv(path, usecols=META + smart, chunksize=500_000,
+                              dtype={c: "float32" for c in smart} | {"failure": "int8"},
+                              parse_dates=["date"]):
+            parts.append(ch)
+            if keep_n:   # 파일은 날짜순이므로, 지금까지 본 마지막 날 기준 N일보다 오래된 행은 바로 버린다
+                last = ch["date"].max()
+                parts = [p[p["date"] > last - pd.Timedelta(days=keep_n)] for p in parts]
+        df = pd.concat(parts, ignore_index=True)
+        del parts
+        if columns is None:   # 이 분기에서 값이 하나도 없는 SMART 열은 버린다
+            df = df.drop(columns=[c for c in smart if df[c].isna().all()])
+        df["serial_number"] = df["serial_number"].astype("category")
+        df["model"] = df["model"].astype("category")
+        df["quarter"] = name
         frames.append(df)
     df = pd.concat(frames, ignore_index=True)
+    del frames
     # 같은 디스크·같은 날짜가 중복된 행이 있으면 하나만 남긴다
     df = df.drop_duplicates(["serial_number", "date"]).sort_values(["serial_number", "date"])
     df["serial_number"] = df["serial_number"].astype("category")
@@ -295,7 +313,8 @@ def tune_threshold(y, score) -> dict:
     return {"best_f1": best_f1, "fa1": fa1 if fa1 is not None else float(np.max(score))}
 
 
-def evaluate(df: pd.DataFrame, score: np.ndarray, thr: float, lead_window: int = 30) -> dict:
+def evaluate(df: pd.DataFrame, score: np.ndarray, thr: float, lead_window: int = 30,
+             pred: np.ndarray | None = None) -> dict:
     """실제 비율 데이터에서의 지표. 정확도는 불균형 때문에 쓰지 않는다.
 
     행(디스크·일) 기준: 재현율, 정밀도, F1, PR-AUC, ROC-AUC,
@@ -305,7 +324,8 @@ def evaluate(df: pd.DataFrame, score: np.ndarray, thr: float, lead_window: int =
                선행 시간 = 고장 전 30일 안에서 처음 경보한 날 ~ 고장일 (일)
     """
     y = df["label"].to_numpy()
-    pred = score >= thr
+    # pred를 따로 주면(예: k/n일 경보 평활화 결과) 그걸 경보로 쓰고, PR-AUC는 원래 점수로 계산
+    pred = (score >= thr) if pred is None else np.asarray(pred, dtype=bool)
     tp = int((pred & (y == 1)).sum()); fp = int((pred & (y == 0)).sum()); fn = int((~pred & (y == 1)).sum())
     out = {
         "rows": int(len(y)), "pos_rows": int(y.sum()),
@@ -330,6 +350,8 @@ def evaluate(df: pd.DataFrame, score: np.ndarray, thr: float, lead_window: int =
     out["drive_recall_7d"] = len(caught) / max(fd["s"].nunique(), 1)
     early = fd[fd["pred"] & (fd["dtf"] < lead_window)].groupby("s")["dtf"].max()
     out["drive_recall_30d"] = len(early) / max(fd["s"].nunique(), 1)
+    # 라벨 기간 H 안(고장 전 0~H-1일)에 잡았는가 — 모델 선정 기준
+    out["drive_recall_H"] = fd[fd["pred"] & (fd["dtf"] < HORIZON)]["s"].nunique() / max(fd["s"].nunique(), 1)
     # 정상 디스크(검증 기간에 고장 안 남)에 울린 경보 = 확실한 오탐. 1,000대·일당
     out["fa_healthy_per_1000_drive_days"] = float((d["pred"] & ~d["failed"]).sum() / max(len(d), 1) * 1000)
     out["horizon_days"] = HORIZON
@@ -421,8 +443,93 @@ def predict_scores(obj, frame: pd.DataFrame, feats: list[str]) -> np.ndarray:
     로지스틱 회귀 파이프라인은 학습 때처럼 float64 배열로 넣는다."""
     from sklearn.pipeline import Pipeline
     models = obj if isinstance(obj, list) else [obj]
-    out = []
-    for m in models:
-        X = frame[feats].to_numpy(dtype="float64") if isinstance(m, Pipeline) else frame[feats]
-        out.append(m.predict_proba(X)[:, 1])
-    return np.mean(out, axis=0)
+    out = np.zeros(len(frame), dtype="float64")
+    step = 250_000   # 메모리 절약: 25만 행씩 나눠 예측 (LR 파이프라인은 변환마다 사본을 만든다)
+    for i in range(0, len(frame), step):
+        part = frame.iloc[i:i + step][feats]
+        for m in models:
+            X = part.to_numpy(dtype="float64" if isinstance(m, Pipeline) else "float32")
+            out[i:i + step] += m.predict_proba(X)[:, 1]
+    return out / len(models)
+
+
+# ── 확장 특성 (06 모델 선정용) ─────────────────────────────────────
+# 핵심 SMART 속성마다 과거 창만 쓰는 특성을 만든다 (미래 정보 누출 없음: shift/rolling/cummax는 모두 과거 방향)
+#   _d7 / _d30 : 7일·30일 전 대비 변화량
+#   _max30     : 최근 30일 최대값
+#   _ever      : 관측 시작 이후 한 번이라도 0보다 컸는가 (0/1)
+KEY_ATTRS = [5, 187, 188, 197, 198, 9, 12, 192, 193, 194, 1, 3, 4, 7, 10, 22, 196, 199]
+
+
+def add_extended_features(df: pd.DataFrame):
+    """확장 특성을 계산해 (df, 새 열 이름 목록)을 돌려준다. 열을 한꺼번에 붙여 메모리 조각화를 줄인다."""
+    g = df.groupby("serial_number", observed=True, sort=False)
+    cols = {}
+    for a in KEY_ATTRS:
+        c = f"smart_{a}_raw"
+        if c not in df.columns or df[c].isna().mean() > 0.5:
+            continue
+        cols[f"{c}_d7"] = (df[c] - g[c].shift(7)).astype("float32")
+        cols[f"{c}_d30"] = (df[c] - g[c].shift(30)).astype("float32")
+        cols[f"{c}_max30"] = (g[c].rolling(30, min_periods=1).max()
+                              .reset_index(level=0, drop=True).astype("float32"))
+        cols[f"{c}_ever"] = ((df[c].fillna(0) > 0).astype("int8")
+                             .groupby(df["serial_number"], observed=True).cummax().astype("float32"))
+    df = pd.concat([df, pd.DataFrame(cols, index=df.index)], axis=1)
+    return df, list(cols)
+
+
+def prepare_ext(quarters, base_feats: list[str] | None = None, history=None, history_days: int = 35):
+    """확장 특성 버전의 prepare.
+    history: 특성 계산용으로만 앞에 붙이는 이전 분기(예: Q4 검증 때 Q3). 그 행들은 마지막에 버린다.
+             → Q4 첫 30일도 30일 변화량·30일 최대값을 제대로 계산할 수 있다.
+    나이(smart_9)도 여기서는 특성에 넣는다 (1:1 매칭이 아닌 표본에서는 의미 있는 정보)."""
+    hist = list(history or [])
+    names = {Path(str(q)).name for q in hist}
+    need = None
+    if base_feats is not None:   # 검증 때는 필요한 열만 읽어 메모리를 아낀다
+        need = set(base_feats) | {"smart_9_raw"} | set(RULE_COLS) | {f"smart_{a}_raw" for a in KEY_ATTRS}
+    df = load_quarters(hist + list(quarters), columns=need,
+                       tail_days={n: history_days for n in names} if hist else None)
+    df = add_labels(df)
+    if base_feats is None:
+        base_feats = pick_features(df) + [c for c in ("smart_9_raw", "smart_9_normalized")
+                                          if c in df.columns and df[c].notna().mean() > 0.5]
+    for c in base_feats:
+        if c not in df.columns:
+            df[c] = np.float32(np.nan)
+    keep_extra = {"smart_9_raw"} | set(RULE_COLS)
+    df = df.drop(columns=[c for c in df.columns if c.startswith("smart_") and c not in base_feats
+                          and c not in keep_extra and not any(c == f"smart_{a}_raw" for a in KEY_ATTRS)])
+    df = df.reset_index(drop=True)
+    df, ext = add_extended_features(df)
+    if hist:
+        df = df[~df["quarter"].isin(names)].reset_index(drop=True)
+    return df, base_feats, base_feats + ext
+
+
+# ── 경보 평활화: 최근 n일 중 k일 이상 점수가 임계값을 넘으면 경보 ──────────────
+SMOOTH_RULES = [(1, 1), (2, 3), (3, 7)]
+
+
+def smooth_scores(df: pd.DataFrame, score: np.ndarray, k: int, n: int) -> np.ndarray:
+    """'최근 n일 중 k일 이상 >= thr' 은 '최근 n일 점수 중 k번째로 큰 값 >= thr' 과 같다.
+    그래서 디스크별 최근 n일의 k번째 큰 점수를 미리 구해 두면 임계값을 바꿔 가며 빠르게 볼 수 있다.
+    (df는 디스크·날짜순 정렬 전제. 관측이 k일 미만이면 경보 없음)"""
+    if n == 1:
+        return np.asarray(score, dtype="float64")
+    s = pd.Series(np.asarray(score, dtype="float64"))
+    g = s.groupby(df["serial_number"].astype(str).to_numpy(), sort=False)
+    lags = np.column_stack([g.shift(j).to_numpy() for j in range(n)])
+    lags = np.where(np.isnan(lags), -np.inf, lags)
+    return -np.sort(-lags, axis=1)[:, k - 1]
+
+
+def threshold_for_fa(df: pd.DataFrame, s: np.ndarray, budget: float = 1.0) -> float:
+    """오탐(라벨 0인 날의 경보)이 1,000대·일당 budget건 이하가 되는 가장 낮은 임계값."""
+    y = df["label"].to_numpy()
+    neg = np.sort(s[y == 0])[::-1]
+    allowed = int(np.floor(budget * len(s) / 1000))
+    if allowed >= len(neg):
+        return float(-np.inf)
+    return float(np.nextafter(neg[allowed], np.inf))
