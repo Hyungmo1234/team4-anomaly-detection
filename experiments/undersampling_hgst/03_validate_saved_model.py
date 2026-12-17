@@ -11,9 +11,9 @@
   - 디스크 기준: 고장 전 7일 안에 잡은 비율, 고장 전 30일 안 선행 시간(일), 정상 디스크 경보 비율
 
 사용 예 (experiments/undersampling_hgst 폴더에서):
-  python 03_validate_saved_model.py --model models/round1_lgbm.joblib --data ../../data/hgst/2025_Q4_HGST.csv.gz
-  python 03_validate_saved_model.py --model models/round2_ensemble.joblib --data ../../data/hgst/2025_Q4_HGST.csv.gz --threshold fa1
-  python 03_validate_saved_model.py --model models/round1_lgbm.joblib --data ../../data/hgst/2026_Q1_HGST.csv.gz --no-exclude
+  python 03_validate_saved_model.py --model models/round1_lgbm_h7.joblib --data ../../data/hgst/2025_Q4_HGST.csv.gz
+  python 03_validate_saved_model.py --model models/round2_ensemble_h7.joblib --data ../../data/hgst/2025_Q4_HGST.csv.gz --threshold fa1
+  python 03_validate_saved_model.py --model models/round1_lgbm_h30.joblib --data ../../data/hgst/2026_Q1_HGST.csv.gz --no-exclude
 
 옵션
   --threshold  best_f1(기본) | fa1 | 숫자   (메타데이터에 저장된 임계값 중 선택, 또는 직접 지정)
@@ -46,7 +46,8 @@ def main():
     print(f"[model] {meta['name']} ({meta['model']}), trained on {meta['train_quarters']}, "
           f"commit {meta['commit']}, threshold={thr:.4f} ({a.threshold})")
 
-    # 2) 학습 때와 같은 라벨·특성 만들기 (특성 목록은 메타데이터의 base_features를 그대로 사용)
+    # 2) 학습 때와 같은 라벨 기간(H)·특성으로 다시 만들기 (H는 메타데이터에서 읽음)
+    C.set_horizon(meta.get("horizon_days", 7)) (특성 목록은 메타데이터의 base_features를 그대로 사용)
     df, _, feats = C.prepare(a.data, meta["base_features"])
     assert feats == meta["features"], "특성 목록이 학습 때와 다릅니다"
 
@@ -68,7 +69,7 @@ def main():
               "validated_with_commit": C.git_sha()})
     rule = C.evaluate(df, C.rule_score(df), 0.5)
     keys = ["drives", "failed_drives", "rows", "recall", "precision", "f1", "pr_auc",
-            "false_alarms_per_1000_drive_days", "drive_recall_7d", "lead_time_days_median",
+            "false_alarms_per_1000_drive_days", "fa_healthy_per_1000_drive_days", "drive_recall_7d", "drive_recall_30d", "lead_time_days_median",
             "healthy_drive_alarm_rate"]
     print(pd.DataFrame({"model": {k: m[k] for k in keys}, "rule(5/187/197/198>0)": {k: rule[k] for k in keys}}).round(4).to_string())
     print(C.format_confusion(f"{meta['name']} @ {a.threshold}", m))

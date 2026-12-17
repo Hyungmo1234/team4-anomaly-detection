@@ -2,7 +2,7 @@
 라운드 1: 동일 모델·유사 수명 1:1 매칭 언더샘플링 → 학습 → 다른 분기(실제 비율) 검증
 
 흐름
-  1) 학습 분기(2025 Q2+Q3) HGST 로딩, fail_within_7d 라벨, 7일 변화량 특성
+  1) 학습 분기(2025 Q2+Q3) HGST 로딩, fail_within_{H}d 라벨(--horizon, 기본 7), 7일 변화량 특성
   2) 디스크 단위로 20%를 임계값 조정용 holdout으로 떼어 둠 (실제 고장 비율 유지)
   3) 남은 80%에서 고장 디스크 1대마다 '같은 모델 + 고장 시점 나이가 가장 가까운'
      정상 디스크 1대를 짝지음 (복원 없음) → 고장 n대 : 정상 n대
@@ -13,8 +13,9 @@
   7) 2025 Q4 전체 HGST(실제 비율)로 검증. 학습에 쓴 디스크는 검증에서 제외
   8) 결과를 results/ 에 저장하고, 라운드 2가 필요한지 판정
 
-실행: python 01_round1_matched_1to1.py   (저장소 루트의 data/hgst/ 에 분기 파일 필요)
+실행: python 01_round1_matched_1to1.py [--horizon 7|14|30]   (저장소 루트의 data/hgst/ 에 분기 파일 필요)
 """
+import argparse
 import time
 
 import numpy as np
@@ -29,6 +30,10 @@ WEAK_DRIVE_RECALL = 0.50
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    C.add_horizon_arg(ap)
+    C.set_horizon(ap.parse_args().horizon)   # 라벨 기간 H (기본 7)
+    T = C.tag()                               # 파일 이름 표시 (예: h7)
     t0 = time.time()
     sha = C.git_sha()   # 이 실행에 쓴 코드 버전 (모델 메타데이터·LOG에 기록)
     print(f"[commit] {sha}")
@@ -45,13 +50,13 @@ def main():
     # ── 3) 1:1 매칭 ──
     pairs = C.match_controls(df, failed_pool, healthy_pool, n_sets=1)[0]
     C.RESULTS_DIR.mkdir(exist_ok=True)
-    pairs.to_csv(C.RESULTS_DIR / "round1_pairs.csv", index=False)
+    pairs.to_csv(C.RESULTS_DIR / f"round1_pairs_{T}.csv", index=False)
     print(f"[match] failed in pool={len(failed_pool)} matched={len(pairs)} "
           f"age gap median={pairs.age_gap_h.median():.0f}h p90={pairs.age_gap_h.quantile(.9):.0f}h")
 
     # ── 4) 학습 행 구성 ──
     tr = C.build_matched_rows(df, pairs)
-    X, y = tr[feats], tr["fail_within_7d"]
+    X, y = tr[feats], tr["label"]
     hold_df = df[df["serial_number"].isin(hold)].reset_index(drop=True)
     train_info = {"drives": int(tr.serial_number.nunique()), "failed_drives": int(len(pairs)),
                   "control_drives": int(len(pairs)), "rows": int(len(tr)), "pos_rows": int(y.sum())}
@@ -70,18 +75,18 @@ def main():
 
     # ── 6) holdout에서 임계값 재조정 ──
     hs = score_all(hold_df)
-    thr = {m: (C.tune_threshold(hold_df["fail_within_7d"], s) if not m.startswith("Rule") else {"best_f1": 0.5, "fa1": 0.5})
+    thr = {m: (C.tune_threshold(hold_df["label"], s) if not m.startswith("Rule") else {"best_f1": 0.5, "fa1": 0.5})
            for m, s in hs.items()}
     hold_metrics = {m: C.evaluate(hold_df, s, thr[m]["best_f1"]) for m, s in hs.items()}
 
     # ── 모델 저장 (형모 님 PC에서 03_validate_saved_model.py로 따로 검증할 수 있게) ──
     common_meta = {"round": 1, "commit": sha, "train_quarters": C.TRAIN_QUARTERS,
                    "valid_quarter": C.VALID_QUARTER, "base_features": base_feats, "features": feats,
-                   "train": train_info, "train_pairs_file": "results/round1_pairs.csv",
+                   "train": train_info, "train_pairs_file": f"results/round1_pairs_{T}.csv", "label_name": C.label_name(),
                    "threshold_rule": "best_f1 = holdout(실제 비율)에서 F1 최대, fa1 = 오탐 1,000대·일당 1건 이하"}
-    C.save_model(tree, "round1_lgbm", {**common_meta, "model": tree_name, "thresholds": thr[tree_name],
+    C.save_model(tree, f"round1_lgbm_{T}", {**common_meta, "model": tree_name, "thresholds": thr[tree_name],
                                        "threshold": thr[tree_name]["best_f1"]})
-    C.save_model(logreg, "round1_logreg", {**common_meta, "model": "LogisticRegression",
+    C.save_model(logreg, f"round1_logreg_{T}", {**common_meta, "model": "LogisticRegression",
                                            "thresholds": thr["LogisticRegression"],
                                            "threshold": thr["LogisticRegression"]["best_f1"]})
 
@@ -108,21 +113,21 @@ def main():
 
     tm = valid_metrics[f"{tree_name} @best_f1"]
     weak = (tm["pr_auc"] or 0) < WEAK_PR_AUC or tm["drive_recall_7d"] < WEAK_DRIVE_RECALL
-    out = {"round": 1, "commit": sha, "model": tree_name, "train_quarters": C.TRAIN_QUARTERS, "valid_quarter": C.VALID_QUARTER,
+    out = {"round": 1, "commit": sha, "horizon_days": C.HORIZON, "label_name": C.label_name(), "model": tree_name, "train_quarters": C.TRAIN_QUARTERS, "valid_quarter": C.VALID_QUARTER,
            "features": feats, "train": train_info, "thresholds": thr,
            "holdout": hold_metrics, "valid": valid_metrics, "top_features": importance,
            "round2_needed": bool(weak),
            "round2_rule": f"Q4 PR-AUC < {WEAK_PR_AUC} or drive_recall_7d < {WEAK_DRIVE_RECALL}",
            "elapsed_sec": round(time.time() - t0)}
-    C.save_json(out, "round1_metrics.json")
+    C.save_json(out, f"round1_metrics_{T}.json")
     flat = lambda v: {**{k: x for k, x in v.items() if not k.startswith("cm_")},
                       **{f"rows_{a}": b for a, b in v["cm_rows"].items()},
                       **{f"drives_{a}": b for a, b in v["cm_drives"].items()}}
     rows = [{"split": "holdout", "model": k, **flat(v)} for k, v in hold_metrics.items()] + \
            [{"split": C.VALID_QUARTER, "model": k, **flat(v)} for k, v in valid_metrics.items()]
-    pd.DataFrame(rows).to_csv(C.RESULTS_DIR / "round1_metrics.csv", index=False)
+    pd.DataFrame(rows).to_csv(C.RESULTS_DIR / f"round1_metrics_{T}.csv", index=False)
     cols = ["recall", "precision", "f1", "pr_auc", "false_alarms_per_1000_drive_days",
-            "drive_recall_7d", "lead_time_days_median", "healthy_drive_alarm_rate"]
+            "fa_healthy_per_1000_drive_days", "drive_recall_7d", "drive_recall_30d", "lead_time_days_median", "healthy_drive_alarm_rate"]
     print(pd.DataFrame(valid_metrics).T[cols].round(4).to_string())
     for k, v in valid_metrics.items():
         print(C.format_confusion(f"{C.VALID_QUARTER} {k}", v))

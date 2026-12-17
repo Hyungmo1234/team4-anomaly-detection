@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +25,30 @@ RESULTS_DIR = HERE / "results"
 TRAIN_QUARTERS = ["2025_Q2", "2025_Q3"]
 VALID_QUARTER = "2025_Q4"
 
-HORIZON = 7          # fail_within_7d: 고장일 포함 7일 전까지를 양성(1)으로 본다
+# 라벨 기간 H (일). 기본 7 → fail_within_7d. 스크립트의 --horizon 인자나 환경변수 HGST_HORIZON으로 바꾼다.
+# 라벨 = 고장일 당일 + 그 전 H-1일 = 1, 나머지 = 0
+HORIZON = int(os.environ.get("HGST_HORIZON", 7))
+
+
+def set_horizon(h: int) -> None:
+    """라벨 기간을 바꾼다. add_labels/evaluate 등이 이 전역값을 읽는다."""
+    global HORIZON
+    HORIZON = int(h)
+
+
+def label_name() -> str:
+    return f"fail_within_{HORIZON}d"
+
+
+def tag() -> str:
+    """결과·모델 파일 이름에 붙이는 라벨 기간 표시 (예: h30)"""
+    return f"h{HORIZON}"
+
+
+def add_horizon_arg(ap) -> None:
+    """각 스크립트 공통 --horizon 인자"""
+    ap.add_argument("--horizon", type=int, default=HORIZON,
+                    help="라벨 기간(일): 고장 전 H일 안의 날을 양성으로 (기본 7, 환경변수 HGST_HORIZON)")
 SEED = 42
 HOLDOUT_FRAC = 0.2   # 학습 분기 디스크 중 20%는 임계값 조정용(실제 비율)으로 떼어 둔다
 
@@ -64,7 +88,7 @@ def load_quarters(quarters: list[str]) -> pd.DataFrame:
 
 # ── 2. 라벨 ───────────────────────────────────────────────────
 def add_labels(df: pd.DataFrame) -> pd.DataFrame:
-    """디스크별 고장일을 찾아 fail_within_7d 라벨을 붙인다.
+    """디스크별 고장일을 찾아 fail_within_{H}d 라벨을 'label' 열에 붙인다.
 
     - 고장 디스크: failure==1 이 찍힌 날(마지막 관측일)이 고장일.
     - days_to_failure = 고장일 - 해당 날짜 (정상 디스크는 NaN)
@@ -76,7 +100,7 @@ def add_labels(df: pd.DataFrame) -> pd.DataFrame:
     days = (df["fail_date"] - df["date"]).dt.days
     df = df[~(days < 0)].copy()
     df["days_to_failure"] = days[~(days < 0)].astype("float32")
-    df["fail_within_7d"] = ((df["days_to_failure"] >= 0) & (df["days_to_failure"] < HORIZON)).astype("int8")
+    df["label"] = ((df["days_to_failure"] >= 0) & (df["days_to_failure"] < HORIZON)).astype("int8")
     df["is_failed_drive"] = df["fail_date"].notna()
     return df
 
@@ -280,7 +304,7 @@ def evaluate(df: pd.DataFrame, score: np.ndarray, thr: float, lead_window: int =
                정상 디스크 중 한 번이라도 경보가 울린 비율(healthy_drive_alarm_rate),
                선행 시간 = 고장 전 30일 안에서 처음 경보한 날 ~ 고장일 (일)
     """
-    y = df["fail_within_7d"].to_numpy()
+    y = df["label"].to_numpy()
     pred = score >= thr
     tp = int((pred & (y == 1)).sum()); fp = int((pred & (y == 0)).sum()); fn = int((~pred & (y == 1)).sum())
     out = {
@@ -300,10 +324,15 @@ def evaluate(df: pd.DataFrame, score: np.ndarray, thr: float, lead_window: int =
     d = pd.DataFrame({"s": df["serial_number"].astype(str).to_numpy(), "pred": pred, "y": y,
                       "dtf": df["days_to_failure"].to_numpy(), "failed": df["is_failed_drive"].to_numpy()})
     fd = d[d["failed"]]
-    caught = fd[(fd["y"] == 1) & fd["pred"]]["s"].unique()
+    # ── 라벨 기간(H)과 상관없는 공통 잣대 ──
+    # 디스크 재현율: 고장 전 7일(0~6일) / 30일(0~29일) 안에 한 번이라도 경보했는가
+    caught = fd[fd["pred"] & (fd["dtf"] < 7)]["s"].unique()
     out["drive_recall_7d"] = len(caught) / max(fd["s"].nunique(), 1)
-    early = fd[fd["pred"] & (fd["dtf"] <= lead_window)].groupby("s")["dtf"].max()
+    early = fd[fd["pred"] & (fd["dtf"] < lead_window)].groupby("s")["dtf"].max()
     out["drive_recall_30d"] = len(early) / max(fd["s"].nunique(), 1)
+    # 정상 디스크(검증 기간에 고장 안 남)에 울린 경보 = 확실한 오탐. 1,000대·일당
+    out["fa_healthy_per_1000_drive_days"] = float((d["pred"] & ~d["failed"]).sum() / max(len(d), 1) * 1000)
+    out["horizon_days"] = HORIZON
     out["lead_time_days_median"] = float(early.median()) if len(early) else None
     out["lead_time_days_mean"] = float(early.mean()) if len(early) else None
     hd = d[~d["failed"]]
@@ -314,6 +343,7 @@ def evaluate(df: pd.DataFrame, score: np.ndarray, thr: float, lead_window: int =
     #   정상 디스크: 기간 중 한 번이라도 경보 = 오경보(FP), 한 번도 없음 = 정상(TN)
     n_fd = int(fd["s"].nunique())
     out["cm_drives"] = {"TP_caught_7d": int(len(caught)), "FN_missed": n_fd - int(len(caught)),
+                        "caught_30d": int(len(early)),
                         "FP_healthy_alarmed": int(h_alarm.sum()), "TN_healthy_quiet": int((~h_alarm).sum())}
     return out
 
@@ -324,9 +354,9 @@ def format_confusion(name: str, m: dict) -> str:
     w = max(len(f"{v:,}") for v in list(r.values()) + list(d.values())) + 2
     f = lambda v: f"{v:>{w},}"
     return "\n".join([
-        f"── {name}  (threshold={m['threshold']:.4f})",
+        f"── {name}  (H={m.get('horizon_days', HORIZON)}, threshold={m['threshold']:.4f})",
         f"  [행 기준: 디스크·일]          예측 경보     예측 정상",
-        f"    실제 고장 전 7일 (양성)  {f(r['TP'])}  {f(r['FN'])}",
+        f"    실제 고장 전 H일 (양성)  {f(r['TP'])}  {f(r['FN'])}",
         f"    실제 그 외 (음성)        {f(r['FP'])}  {f(r['TN'])}",
         f"  [디스크 기준]                 경보 있음     경보 없음",
         f"    고장 디스크 (7일 안)     {f(d['TP_caught_7d'])}  {f(d['FN_missed'])}",
@@ -347,7 +377,9 @@ def save_json(obj, name: str) -> None:
 
 # ── 모델 저장·불러오기 ───────────────────────────────────────────
 MODELS_DIR = HERE / "models"
-LABEL_DEF = f"fail_within_7d: 고장일(failure==1인 마지막 관측일) 포함 {HORIZON}일 이내의 날 = 1, 그 외 = 0 (디스크·일 단위)"
+def label_def() -> str:
+    return (f"{label_name()}: 고장일(failure==1인 마지막 관측일) 포함 {HORIZON}일 이내의 날 = 1, "
+            f"그 외 = 0 (디스크·일 단위)")
 
 
 def git_sha() -> str:
@@ -379,7 +411,7 @@ def save_model(obj, name: str, meta: dict) -> None:
     import joblib
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(obj, MODELS_DIR / f"{name}.joblib", compress=3)
-    meta = {"name": name, "label": LABEL_DEF, "horizon_days": HORIZON, "libs": lib_versions(), **meta}
+    meta = {"name": name, "label": label_def(), "label_name": label_name(), "horizon_days": HORIZON, "libs": lib_versions(), **meta}
     (MODELS_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1, default=str),
                                              encoding="utf-8")
 
