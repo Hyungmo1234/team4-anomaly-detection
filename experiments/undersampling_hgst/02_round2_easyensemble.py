@@ -66,7 +66,7 @@ def main():
         models.append(m)
         rows_total += len(tr)
         used |= set(pairs.failed_serial) | set(pairs.control_serial)
-        print(f"  set {i+1}: rows={len(tr):,} pos={int(tr["label"].sum())}  ({time.time()-t0:.0f}s)")
+        print(f"  set {i+1}: rows={len(tr):,} pos={int(tr['label'].sum())}  ({time.time()-t0:.0f}s)")
 
     def ens(frame, n=None):
         ms = models if n is None else models[:n]

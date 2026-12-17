@@ -47,7 +47,8 @@ def main():
           f"commit {meta['commit']}, threshold={thr:.4f} ({a.threshold})")
 
     # 2) 학습 때와 같은 라벨 기간(H)·특성으로 다시 만들기 (H는 메타데이터에서 읽음)
-    C.set_horizon(meta.get("horizon_days", 7)) (특성 목록은 메타데이터의 base_features를 그대로 사용)
+    C.set_horizon(meta.get("horizon_days", 7))
+    #    (특성 목록은 메타데이터의 base_features를 그대로 사용)
     df, _, feats = C.prepare(a.data, meta["base_features"])
     assert feats == meta["features"], "특성 목록이 학습 때와 다릅니다"
 
