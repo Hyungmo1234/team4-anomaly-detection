@@ -14,4 +14,5 @@ for %%H in (7 14 30) do (
   python -u 04_precursor_analysis.py --horizon %%H > logs\run_04_h%%H.log 2>&1
 )
 python 05_compare_horizons.py > logs\run_05.log 2>&1
+python -u 06_model_selection.py --horizons 7 14 30 > logs\run_06.log 2>&1
 echo done> logs\done.txt
