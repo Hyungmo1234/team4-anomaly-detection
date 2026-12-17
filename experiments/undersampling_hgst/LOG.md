@@ -95,3 +95,10 @@ Q4-oracle FA@70% (H일 안 포착 기준): H=30 1:10 LR 11.84, H=30 1:20 LR 12.3
   고장일 당일 70% 지점에서 7일 안 포착률은 75~79%.
 - holdout 고정 70% 임계값은 이번에도 Q4에서 47~66%에 그쳤다.
 - 결과: results/boosting_horizon_m10.csv, results/pure_label_m10.csv. 모델: models/boost12_*, models/pure12_*.
+
+## 전체 데이터 부스팅 (A)와 앙상블 (B) — PC 실행용 스크립트 (이번 커밋)
+- 형모 님 요청으로 박스에서 학습하지 않고, PC(Windows)에서 돌릴 코드만 작성했다.
+- 13_full_data_boosting.py: 언더샘플링 없이 학습 풀 전체(자연 비율)로 HistGB, XGBoost를 H=7/14/30 학습. GradientBoosting(H=7)은 --run-gb 일 때만.
+- 14_ensembles.py: (1) H30 LR+HistGB+XGB 순위 평균, (2) H7+H14+H30 LR 순위 평균(7일 창으로 평가), (3) H30 LR 배깅 K=5, (4) H30 OOF 스태킹 LR.
+- run_13_full_boost.bat, 노트북 13_full_boost_and_ensembles.ipynb (Run All).
+- 박스에서는 --smoke 300 (디스크 300대)으로 동작만 확인했다. 스모크 결과는 커밋하지 않았다. 전체 데이터 결과는 아직 없다.
