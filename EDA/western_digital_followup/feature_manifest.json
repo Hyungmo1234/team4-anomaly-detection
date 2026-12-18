@@ -1,0 +1,33 @@
+{
+  "rows": 43902287,
+  "columns": [
+    "pending_d14",
+    "pending_d30",
+    "pending_positive_fraction30",
+    "pending_observed30",
+    "pending_increase_days30",
+    "pending_days_since_increase30",
+    "pending_acceleration",
+    "reallocated_d14",
+    "reallocated_d30",
+    "reallocated_positive_fraction30",
+    "reallocated_observed30",
+    "reallocated_increase_days30",
+    "reallocated_days_since_increase30",
+    "reallocated_acceleration",
+    "capacity_bytes",
+    "is_legacy_format"
+  ],
+  "location_levels": [
+    "cluster",
+    "vault",
+    "pod",
+    "slot"
+  ],
+  "location_cardinalities": [
+    16,
+    334,
+    3889,
+    171489
+  ]
+}

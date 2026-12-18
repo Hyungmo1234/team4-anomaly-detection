@@ -1,0 +1,42 @@
+{
+  "oof": [
+    {
+      "name": "2025-07",
+      "train_end": 6178187,
+      "start": 6706003,
+      "end": 8543827
+    },
+    {
+      "name": "2025-08",
+      "train_end": 8543827,
+      "start": 9080227,
+      "end": 10942638
+    },
+    {
+      "name": "2025-09",
+      "train_end": 10942638,
+      "start": 11478938,
+      "end": 13241604
+    }
+  ],
+  "validation": {
+    "name": "validation",
+    "train_end": 13241604,
+    "start": 13241604,
+    "end": 20214360
+  },
+  "test": {
+    "name": "test",
+    "train_end": 13241604,
+    "start": 20214360,
+    "end": 43902287
+  },
+  "classes": [
+    "no_failure_within_7d",
+    "day_1",
+    "day_2_3",
+    "day_4_7"
+  ],
+  "eligible_rows": 43902287,
+  "alert_budget_per_100k": 20
+}

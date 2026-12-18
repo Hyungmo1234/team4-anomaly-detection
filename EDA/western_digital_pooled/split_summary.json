@@ -1,0 +1,12 @@
+{
+  "method": "sklearn.model_selection.train_test_split on drive IDs, stratified by any positive label",
+  "random_state": 42,
+  "validation_drive_fraction": 0.1,
+  "train_rows": 40515939,
+  "validation_rows": 4509821,
+  "train_drives": 87258,
+  "validation_drives": 9696,
+  "overlapping_drives": 0,
+  "train_events": 773,
+  "validation_events": 86
+}
