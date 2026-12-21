@@ -1,0 +1,34 @@
+{
+  "as_of": "2026-12-21",
+  "test_period": "2026 Q3",
+  "manufacturers": {
+    "HGST": {
+      "status": "ready",
+      "model_name": "Ens_B2_Blend90_10 (XGB+HGB Rank2 90% + IF 10%)",
+      "commit": "9cc8174",
+      "tier1": 0.9845,
+      "tier2": 0.9883,
+      "metrics": {
+        "tier1": {"drive_recall": 0.8994, "drive_precision": 0.1219, "row_precision": 0.0493, "fa_per_1k": 12.95, "lead_time_days": null},
+        "tier2": {"drive_recall": 0.8616, "drive_precision": 0.1399, "row_precision": 0.0596, "fa_per_1k": 9.29, "lead_time_days": null},
+        "pr_auc": null
+      }
+    },
+    "Western Digital": {
+      "status": "pending",
+      "note": "2단계(2026 Q3 테스트) 진행 중 - 커밋 ffb14d8"
+    },
+    "Toshiba": {
+      "status": "ready",
+      "model_name": "Ens_A3_Prob2 (XGB+HGB)",
+      "commit": "36ebca3",
+      "tier1": 0.3306,
+      "tier2": 0.6909,
+      "metrics": {
+        "tier1": {"drive_recall": 0.8711, "drive_precision": 0.0058, "row_precision": 0.0024, "fa_per_1k": 125.91, "lead_time_days": 19.4},
+        "tier2": {"drive_recall": 0.7188, "drive_precision": 0.0221, "row_precision": 0.0085, "fa_per_1k": 26.05, "lead_time_days": 18.3},
+        "pr_auc": 0.0572
+      }
+    }
+  }
+}

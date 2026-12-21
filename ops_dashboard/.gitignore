@@ -1,0 +1,5 @@
+# 서빙 데이터: 없으면 앱이 샘플을 자동 생성한다.
+# 실제 예측 결과를 저장소에 올릴 때는 git add -f ops_dashboard/data/... 로 추가한다.
+data/
+__pycache__/
+.pytest_cache/
