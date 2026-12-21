@@ -61,7 +61,8 @@ def overlap_counts(negative, positive, negative_stats, positive_stats, endpoints
     )
 
 
-def render_model_boxplots(model, score_columns, groups, output_dir, *, failure_window_days=7):
+def render_model_boxplots(model, score_columns, groups, output_dir, *, failure_window_days=7,
+                          value_label="Log product score"):
     scores = []
     totals = []
     for target in (False, True):
@@ -74,8 +75,12 @@ def render_model_boxplots(model, score_columns, groups, output_dir, *, failure_w
             scores.append(np.memmap(path, dtype="float64", mode="r", shape=(count, len(score_columns))))
             totals.append(count)
 
-    fig, axes = plt.subplots(2, 2, figsize=(12, 8), layout="constrained")
-    fig.suptitle(f"{model}  |  SMART scores by {failure_window_days}-day failure target", fontsize=14)
+    if len(score_columns) == 1:
+        fig, axes = plt.subplots(1, 1, figsize=(7, 5), squeeze=False, layout="constrained")
+        fig.suptitle(f"{model}  |  {failure_window_days}-day failure target", fontsize=14)
+    else:
+        fig, axes = plt.subplots(2, 2, figsize=(12, 8), layout="constrained")
+        fig.suptitle(f"{model}  |  SMART scores by {failure_window_days}-day failure target", fontsize=14)
     records = []
     temp_path = None
     try:
@@ -115,7 +120,7 @@ def render_model_boxplots(model, score_columns, groups, output_dir, *, failure_w
             ax.set_xticks([1, 2], [f"No failure in {failure_window_days}d\nn={len(negative):,}",
                                   f"Failure in {failure_window_days}d\nn={len(positive):,}"])
             ax.set_xlim(0.5, 2.5)
-            ax.set_ylabel("Log product score")
+            ax.set_ylabel(value_label)
             ax.set_xlabel(f"Rows in shared IQR: no failure {iqr[2]:,}  |  failure {iqr[3]:,}", fontsize=9)
             ax.grid(axis="y", alpha=0.2)
 
@@ -133,7 +138,8 @@ def render_model_boxplots(model, score_columns, groups, output_dir, *, failure_w
 
 
 def render_product_boxplots(scored_batches, score_columns, drives, last_seen, first_failure, output_dir,
-                            *, failure_window_days=7, on_day=None):
+                            *, failure_window_days=7, on_day=None, value_label="Log product score",
+                            summary_filename=None):
     if failure_window_days < 1:
         raise ValueError("고장 예측 기간은 1일 이상이어야 합니다.")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -148,11 +154,14 @@ def render_product_boxplots(scored_batches, score_columns, drives, last_seen, fi
         for model in sorted({model for model, _ in groups}):
             records.extend(render_model_boxplots(
                 model, score_columns, groups, output_dir, failure_window_days=failure_window_days,
+                value_label=value_label,
             ))
             print(f"{model} 박스플롯 저장 완료", flush=True)
 
     summary = pd.DataFrame(records)
+    if summary_filename is None:
+        summary_filename = f"SMART_Product_{failure_window_days}d_Boxplot_Counts.csv"
     summary.to_csv(
-        output_dir / f"SMART_Product_{failure_window_days}d_Boxplot_Counts.csv", index=False, encoding="utf-8-sig",
+        output_dir / summary_filename, index=False, encoding="utf-8-sig",
     )
     return summary

@@ -215,13 +215,14 @@ def summarize_timeline_chunk(chunk, plot_columns, product_columns, first_failure
     return daily, events
 
 
-def collect_timelines(paths: list[Path], *, failure_window_days=0, shifted_product_only=False):
+def collect_timelines(paths: list[Path], *, failure_window_days=0, shifted_product_only=False,
+                      include_shifted_product=True):
     if failure_window_days < 0:
         raise ValueError("고장 예측 기간은 0일 이상이어야 합니다.")
     smart_columns = read_smart_columns(paths)
 
     plot_columns = [] if shifted_product_only else smart_columns.copy()
-    if failure_window_days or shifted_product_only:
+    if shifted_product_only or (failure_window_days and include_shifted_product):
         plot_columns.append(SHIFTED_PRODUCT)
     product_columns = [name for name in smart_columns if name not in PRODUCT_EXCLUDED_COLUMNS]
     input_smart_columns = product_columns if shifted_product_only else smart_columns
@@ -501,9 +502,11 @@ def save_plot(model, column, daily, failed, all_dates, path, *, failure_window_d
             temp_path.unlink(missing_ok=True)
 
 
-def render_timelines(paths, output_dir, *, failure_window_days=0, shifted_product_only=False):
+def render_timelines(paths, output_dir, *, failure_window_days=0, shifted_product_only=False,
+                     include_shifted_product=True):
     daily, failures, total_rows, all_dates = collect_timelines(
         paths, failure_window_days=failure_window_days, shifted_product_only=shifted_product_only,
+        include_shifted_product=include_shifted_product,
     )
     print(f"{total_rows:,}행, 강조 관측 {len(failures):,}행", flush=True)
     export_timelines(daily, failures, all_dates, output_dir, failure_window_days=failure_window_days)
@@ -667,16 +670,21 @@ def main():
     parser.add_argument("--input", nargs="+", type=Path, default=INPUT_FILES, help="날짜순으로 정렬된 입력 CSV")
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--failure-window-days", type=int, default=0, help="고장 전 강조 범위, 기본값 0은 고장 당일")
-    parser.add_argument("--shifted-product-only", action="store_true", help="보정곱 그래프만 저장")
+    plot_mode = parser.add_mutually_exclusive_group()
+    plot_mode.add_argument("--shifted-product-only", action="store_true", help="보정곱 그래프만 저장")
+    plot_mode.add_argument("--raw-only", action="store_true", help="원본 SMART 열별 그래프만 저장")
     args = parser.parse_args()
 
-    output_dir = args.output_dir or (
+    default_output_dir = (
         EDA_DIR / f"model_smart_timelines_{args.failure_window_days}d"
         if args.failure_window_days else OUTPUT_DIR
     )
+    if args.raw_only:
+        default_output_dir = default_output_dir.with_name(f"{default_output_dir.name}_raw_only")
+
     render_timelines(
-        args.input, output_dir, failure_window_days=args.failure_window_days,
-        shifted_product_only=args.shifted_product_only,
+        args.input, args.output_dir or default_output_dir, failure_window_days=args.failure_window_days,
+        shifted_product_only=args.shifted_product_only, include_shifted_product=not args.raw_only,
     )
 
 
