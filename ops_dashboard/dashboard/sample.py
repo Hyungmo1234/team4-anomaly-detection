@@ -138,10 +138,83 @@ def generate(config: dict, out_dir: Path, seed: int = 42) -> None:
     fleet = pd.DataFrame(fleet_rows, columns=["date", "manufacturer", "model", "n_drives"])
     scores.to_parquet(out_dir / "scores.parquet", index=False)
     fleet.to_parquet(out_dir / "fleet_counts.parquet", index=False)
+    _write_meta(out_dir, {})
+
+
+def _write_meta(out_dir: Path, extra: dict) -> None:
     meta = {
         "source": "sample",
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "note": "샘플 데이터. 실제 예측 결과가 아님. scripts/build_ui_data.py로 실제 파일을 만들면 대체된다.",
         "period": [START, END],
+        **extra,
     }
     (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+# ---------------------------------------------------------------- 시연용 30대 세트
+# 전체 디스크 현황(OPS-02)에서 모든 디스크를 개별 타일로 보여 주기 위한 소규모 세트.
+# 정상 디스크도 일별 행을 모두 가진다. 기준일(END)의 상태가 항상 같도록 디스크마다 종류를 정해 둔다.
+DEMO_KINDS = {
+    "HGST": ["high", "watch", "watch", "missing"] + ["normal"] * 12,
+    "Toshiba": ["high", "watch", "watch", "watch", "missing"] + ["normal"] * 9,
+}
+HIGH_RAMP_DAYS = 14   # 고위험 디스크: 기준일까지 14일 동안 점수가 오른다
+MISSING_DAYS = {"HGST": 2, "Toshiba": 1}  # 미수신 디스크: 기준일 며칠 전부터 데이터가 끊겼나
+
+
+def _demo_latent(rng, n: int, kind: str) -> tuple[np.ndarray, np.ndarray]:
+    """종류별 잠재 점수 z와 SMART(5, 187, 197, 198) 누적값."""
+    z = np.minimum(rng.beta(2, 9, n) * 0.9, Z_TIER1 - 0.1)
+    smart = np.zeros((n, 4))
+    idx = np.arange(n)
+    if kind == "high":
+        onset = n - HIGH_RAMP_DAYS
+        prog = np.clip((idx - onset) / (HIGH_RAMP_DAYS - 1), 0, 1)
+        z = np.where(idx >= onset, Z_TIER1 - 0.05 + 0.4 * prog, z)
+        for k, w in enumerate((0.6, 0.2, 1.0, 0.5)):
+            smart[:, k] = np.cumsum(rng.poisson(w * 3 * prog ** 2) * (idx >= onset))
+    elif kind == "watch":
+        days = int(rng.integers(1, 5))
+        top = rng.uniform(Z_TIER1 + 0.04, Z_TIER2 - 0.02)  # 디스크마다 다른 점수로 끝나게
+        z[n - days:] = np.linspace(Z_TIER1 + 0.01, top, days)
+        if rng.random() < 0.5:
+            smart[n - days:, 0] = int(rng.integers(1, 5))
+    return z, smart
+
+
+def generate_demo(config: dict, out_dir: Path, seed: int = 7) -> None:
+    rng = np.random.default_rng(seed)
+    dates = pd.date_range(START, END)
+    makers = config["manufacturers"]
+    frames = []
+    for maker, kinds in DEMO_KINDS.items():
+        cfg = makers.get(maker, {})
+        t1, t2 = cfg.get("tier1", 0.5), cfg.get("tier2", 0.8)
+        spec = SAMPLE_FLEET[maker]
+        model_names = list(spec["models"])
+        shares = np.array(list(spec["models"].values()))
+        serials = _serials(rng, len(kinds), 8 if maker == "HGST" else 12)
+        for serial, kind in zip(serials, kinds):
+            z, smart = _demo_latent(rng, len(dates), kind)
+            m = len(dates) - (MISSING_DAYS[maker] if kind == "missing" else 0)
+            hours0 = int(rng.integers(8_000, 45_000))
+            frames.append(pd.DataFrame({
+                "date": dates[:m],
+                "manufacturer": maker,
+                "serial_number": serial,
+                "model": rng.choice(model_names, p=shares),
+                "risk_score": latent_to_score(z[:m], t1, t2).round(6),
+                "smart_5_raw": smart[:m, 0], "smart_187_raw": smart[:m, 1],
+                "smart_197_raw": smart[:m, 2], "smart_198_raw": smart[:m, 3],
+                "smart_9_raw": (hours0 + 24 * np.arange(m)).astype(float),
+                "iforest_score": np.clip(z[:m] * 0.85 + rng.normal(0, 0.06, m), 0, 1).round(4),
+                "failure": 0,
+            }))
+    scores = pd.concat(frames, ignore_index=True)
+    fleet = (scores.groupby(["date", "manufacturer", "model"])["serial_number"].nunique()
+             .rename("n_drives").reset_index())
+    out_dir.mkdir(parents=True, exist_ok=True)
+    scores.to_parquet(out_dir / "scores.parquet", index=False)
+    fleet.to_parquet(out_dir / "fleet_counts.parquet", index=False)
+    _write_meta(out_dir, {"set": "demo", "note": "시연용 30대 샘플 세트. 실제 예측 결과가 아님."})

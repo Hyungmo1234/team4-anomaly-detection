@@ -1,6 +1,13 @@
 # HDD 이상 탐지 실무 관제 대시보드
 
-운영자가 열자마자 "오늘 어떤 디스크를 먼저 점검·교체해야 하는지" 보는 단일 페이지 대시보드입니다.
+운영자가 열자마자 "오늘 어떤 디스크를 먼저 점검·교체해야 하는지" 보는 대시보드입니다. 화면은 2개입니다.
+
+- **OPS-01 관제 화면** (기본): 필터 → KPI → 현황 차트 → 우선 점검 테이블 → 상세
+- **OPS-02 전체 디스크 현황**: '모니터링 디스크' 카드 아래 **전체 디스크 보기 ›** 를 누르거나 주소에 `?view=disks`.
+  디스크 1대 = 타일 1장(고위험·주의·정상·미수신), 타일을 누르면 아래 상세가 그 디스크로 바뀝니다.
+  모니터링 대수가 200대 이하면 모든 디스크를 개별 타일로, 넘으면 경보·미수신만 개별 타일이고 정상은 모델별 묶음입니다.
+  미수신 = 최근 7일 안에 데이터가 있었는데 기준일에는 없는 디스크. 제조사·기준일 필터는 두 화면이 같은 값을 씁니다.
+
 저장소 루트의 `app.py`(여러 페이지 연구용 앱)와는 별개입니다.
 
 ## 실행
@@ -14,6 +21,17 @@ py -3 -m streamlit run ops_dashboard/app.py
 
 브라우저에서 `http://localhost:8501`이 열립니다. `data/`에 서빙 파일이 없으면 샘플 데이터를 자동으로 만들어서 띄웁니다
 (화면 오른쪽 위에 주황색 "샘플 데이터" 배지가 보입니다).
+
+## 시연용 30대 세트
+
+발표 시연은 디스크 30대(HGST 16 · Toshiba 14)로 합니다. 정상 디스크의 일별 데이터까지 들어 있어 OPS-02에서 전부 개별 타일로 보입니다.
+
+```
+py -3 ops_dashboard/scripts/make_sample_data.py --demo          샘플 30대 (고위험 2 · 주의 5 · 미수신 2 · 정상 21)
+py -3 ops_dashboard/scripts/make_sample_data.py                 전체 규모 샘플(약 16만 대)로 되돌리기
+py -3 ops_dashboard/scripts/build_ui_data.py HGST=hgst.parquet Toshiba=toshiba.parquet --demo 30
+                                                                실제 예측 결과에서 30대 고르기 (경보 디스크 + 정상 디스크)
+```
 
 ## 학습 결과가 바뀌었을 때
 
@@ -41,6 +59,7 @@ py -3 -m streamlit run ops_dashboard/app.py
 | `iforest_score` | 선택 | "IF 이상점수 높음" 원인 표시용 |
 | `top_reason` | 선택 | 모델이 뽑은 원인. 있으면 규칙 대신 이걸 표시 |
 | `failure` | 선택 | 테스트 정답 (상세 화면에 실제 고장일 표시) |
+| `smart_9_raw` | 선택 | 가동 시간 (OPS-02 상세에 표시) |
 
 변환:
 
@@ -55,14 +74,19 @@ py -3 ops_dashboard/scripts/build_ui_data.py HGST=경로/hgst_q3.parquet Toshiba
 
 ```
 ops_dashboard/
-├── app.py                  화면 (필터 → KPI → 차트 → 우선 점검 테이블 → 상세)
+├── app.py                  데이터 로드 + 화면 전환 (?view=disks)
 ├── config/models.json      임계값·모델·검증 수치
 ├── data/                   scores.parquet, fleet_counts.parquet, meta.json
 ├── dashboard/
+│   ├── view_ops.py         OPS-01 관제 화면
+│   ├── view_disks.py       OPS-02 전체 디스크 현황
+│   ├── views_common.py     머리글, 두 화면이 같이 쓰는 필터, 화면 전환
 │   ├── data.py             로드, 티어·연속 경보·원인·우선순위 계산
+│   ├── disks.py            디스크별 상태(미수신 포함), 개별/묶음 타일 배치
+│   ├── disk_map.py         디스크 맵 그림 (Plotly)
 │   ├── charts.py           Plotly 차트
 │   ├── style.py            색·카드
-│   └── sample.py           샘플 데이터 생성
+│   └── sample.py           샘플 데이터 생성 (전체 규모 / 시연 30대)
 ├── scripts/                build_ui_data.py, make_sample_data.py
 ├── docs/                   화면기획서 생성 스크립트
 └── tests/                  판정 로직 테스트 (py -3 -m pytest ops_dashboard/tests)

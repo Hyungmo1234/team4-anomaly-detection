@@ -14,7 +14,7 @@ OUT = sys.argv[1]
 FONT = "맑은 고딕"
 NAVY, TEXT, SUB, LINE, BG = "1F3A5F", "1F2937", "6B7280", "D1D5DB", "F5F7FA"
 HIGH, WATCH, NORMAL, MARK = "C62828", "EF6C00", "2E7D32", "2563EB"
-VERSION, DATE = "v0.1", "2026-12-21"
+VERSION, DATE = "v0.2", "2026-12-21"
 
 prs = Presentation()
 prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
@@ -143,14 +143,14 @@ def table(sl, x, y, w, rows, col_w, size=9, row_h=0.3, header_fill=NAVY):
 page_no = [0]
 
 
-def new_slide(title, subtitle=None, screen_id="OPS-01"):
+def new_slide(title, subtitle=None, screen_id="OPS-01·02", screen_name="실무 관제 대시보드"):
     sl = prs.slides.add_slide(BLANK)
     page_no[0] += 1
     box(sl, 0, 0, 13.333, 0.08, fill=NAVY, line=None)
     label(sl, 0.4, 0.28, 8.5, 0.5, title, size=22, bold=True, color=NAVY)
     if subtitle:
         label(sl, 0.4, 0.78, 9.0, 0.3, subtitle, size=11, color=SUB)
-    meta = [["화면 ID", "화면명", "작성", "버전"], [screen_id, "실무 관제 대시보드", f"4조 · {DATE}", VERSION]]
+    meta = [["화면 ID", "화면명", "작성", "버전"], [screen_id, screen_name, f"4조 · {DATE}", VERSION]]
     table(sl, 8.95, 0.25, 4.0, meta, [0.8, 1.45, 1.15, 0.6], size=8, row_h=0.26)
     line(sl, 0.4, 1.1, 12.93, 1.1, color=LINE, width=0.75)
     label(sl, 0.4, 7.1, 8, 0.25, "HDD 이상 탐지 실무 관제 대시보드 화면기획서 · 4조", size=8, color=SUB)
@@ -174,42 +174,69 @@ SECTIONS = {  # (y 시작, y 끝) — 와이어프레임 높이 대비 비율
 SECTION_NO = {"status": 1, "filter": 2, "kpi": 3, "chart": 4, "table": 5, "drill": 6}
 
 
-def wire(sl, X, Y, W, H, focus=(), variant="all"):
-    """대시보드 와이어프레임. focus에 든 영역은 파란 테두리로 강조한다."""
+L, R = 0.025, 0.975  # 와이어프레임 안쪽 좌우 여백 (비율)
+INNER = R - L
+
+
+def chrome(sl, X, Y, W, H):
+    """브라우저 틀. 좌표 변환 함수와 글자 크기 배율을 돌려준다."""
     fx = lambda f: X + f * W  # noqa: E731
     fy = lambda f: Y + f * H  # noqa: E731
-    s = W / 7.4  # 글자 크기 배율
-
+    s = W / 7.4
     box(sl, X, Y, W, H, fill="FFFFFF", line="9CA3AF", lw=1)
     box(sl, X, Y, W, 0.04 * H, fill="E5E7EB", line=None)
     for i, c in enumerate(("F87171", "FBBF24", "34D399")):
         box(sl, X + 0.08 + i * 0.12, Y + 0.012 * H, 0.07, 0.07, fill=c, line=None, shape=MSO_SHAPE.OVAL)
     box(sl, fx(0.12), Y + 0.007 * H, 0.45 * W, 0.026 * H, fill="FFFFFF", line=None,
         text="localhost:8501", size=6.5 * s, color=SUB, margin=0.05)
+    return fx, fy, s
 
-    L, R = 0.025, 0.975
-    inner = R - L
 
-    # 1 상태 표시
-    y0, y1 = SECTIONS["status"]
-    label(sl, fx(L), fy(y0), 0.5 * W, 0.04 * H, "HDD 이상 탐지 관제", size=12 * s, bold=True, color=NAVY)
-    label(sl, fx(L), fy(y0 + 0.035), 0.6 * W, 0.03 * H,
-          "Western Digital: 평가 진행 중 (집계 제외)", size=6.5 * s, color=SUB)
+def status_right(sl, fx, fy, y0, W, H, s):
+    """오른쪽 위 '샘플 데이터' 배지와 모델 기준일."""
     box(sl, fx(0.66), fy(y0 + 0.005), 0.13 * W, 0.03 * H, line=WATCH, shape=MSO_SHAPE.ROUNDED_RECTANGLE,
         text="샘플 데이터", size=6.5 * s, bold=True, color=WATCH, align=PP_ALIGN.CENTER)
     label(sl, fx(0.80), fy(y0 + 0.01), 0.18 * W, 0.03 * H, "모델 기준 2026-12-21", size=6.5 * s, color=SUB,
           align=PP_ALIGN.RIGHT)
 
-    # 2 필터 바
-    y0, y1 = SECTIONS["filter"]
-    names = [("제조사", "전체"), ("경보 티어", "전체"), ("연속 경보", "1일 이상"), ("기준일", "2026-09-30")]
-    cw = inner / 4
+
+def filter_bar(sl, fx, fy, y0, W, H, s, names):
+    cw = INNER / len(names)
     for i, (n, v) in enumerate(names):
         x = fx(L + i * cw)
         label(sl, x, fy(y0), cw * W, 0.025 * H, n, size=6 * s, color=SUB)
         box(sl, x, fy(y0 + 0.025), (cw - 0.015) * W, 0.035 * H, fill="FFFFFF", line="9CA3AF",
             shape=MSO_SHAPE.ROUNDED_RECTANGLE, text=f"{v}", size=7 * s)
         label(sl, x + (cw - 0.045) * W, fy(y0 + 0.029), 0.2, 0.03 * H, "▾", size=7 * s, color=SUB)
+
+
+def focus_marks(sl, X, W, H, fx, fy, sections, numbers, focus):
+    """focus에 든 영역은 파란 테두리로 강조하고, 영역 번호를 왼쪽에 단다."""
+    for name, (a, b) in sections.items():
+        if name in focus:
+            box(sl, fx(0.01), fy(a - 0.006), 0.98 * W, (b - a + 0.012) * H, line=MARK, lw=2.25,
+                shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+        if not focus or name in focus:
+            marker(sl, numbers[name], X - 0.16, fy(a) - 0.02)
+
+
+def wire(sl, X, Y, W, H, focus=(), variant="all"):
+    """관제 화면(OPS-01) 와이어프레임. focus에 든 영역은 파란 테두리로 강조한다."""
+    fx, fy, s = chrome(sl, X, Y, W, H)
+    inner = INNER
+
+    # 1 상태 표시
+    y0, y1 = SECTIONS["status"]
+    label(sl, fx(L), fy(y0), 0.5 * W, 0.04 * H, "HDD 이상 탐지 관제", size=12 * s, bold=True, color=NAVY)
+    label(sl, fx(L), fy(y0 + 0.035), 0.6 * W, 0.03 * H,
+          "Western Digital: 평가 진행 중 (집계 제외)", size=6.5 * s, color=SUB)
+    status_right(sl, fx, fy, y0, W, H, s)
+
+    # 2 필터 바
+    y0, y1 = SECTIONS["filter"]
+    filter_bar(sl, fx, fy, y0, W, H, s,
+               [("제조사", "전체"), ("경보 티어", "전체"), ("연속 경보", "1일 이상"), ("기준일", "2026-09-30")])
+    cw = inner / 4
 
     # 3 KPI 카드
     y0, y1 = SECTIONS["kpi"]
@@ -226,6 +253,9 @@ def wire(sl, X, Y, W, H, focus=(), variant="all"):
         if c:
             box(sl, x, fy(y0), 0.05, 0.135 * H, fill=c, line=None)
         label(sl, x + 0.1, fy(y0 + 0.012), w - 0.15, 0.03 * H, t, size=6.5 * s, color=SUB)
+        if i == 0:  # 누르면 OPS-02 전체 디스크 현황으로
+            label(sl, x + 0.1, fy(y0 + 0.012), w - 0.18, 0.03 * H, "전체 보기 ›", size=6 * s, bold=True,
+                  color=MARK, align=PP_ALIGN.RIGHT)
         label(sl, x + 0.1, fy(y0 + 0.04), w - 0.15, 0.05 * H, v, size=13 * s, bold=True, color=c or TEXT)
         label(sl, x + 0.1, fy(y0 + 0.098), w - 0.15, 0.03 * H, sub, size=5.8 * s, color=SUB)
     label(sl, fx(L), fy(y0 + 0.147), 0.7 * W, 0.03 * H,
@@ -324,13 +354,146 @@ def wire(sl, X, Y, W, H, focus=(), variant="all"):
         st = (mw - 0.1) / (len(pts) - 1)
         polyline(sl, [(ox + 0.05 + i * st, oy + 0.03 + v * (mh - 0.06)) for i, v in enumerate(pts)], color=NAVY, width=1)
 
-    # 강조와 번호
-    for name, (a, b) in SECTIONS.items():
-        if name in focus:
-            box(sl, fx(0.01), fy(a - 0.006), 0.98 * W, (b - a + 0.012) * H, line=MARK, lw=2.25,
-                shape=MSO_SHAPE.ROUNDED_RECTANGLE, dash=None)
-        if not focus or name in focus:
-            marker(sl, SECTION_NO[name], X - 0.16, fy(a) - 0.02)
+    focus_marks(sl, X, W, H, fx, fy, SECTIONS, SECTION_NO, focus)
+
+
+# ---------------------------------------------------------------- OPS-02 전체 디스크 현황
+
+HIGH_T, WATCH_T, OFF, OFF_T = "FDECEA", "FFF3E0", "9CA3AF", "F3F4F6"
+STATE_STYLE = {  # 상태: (배경, 테두리, 점수 글자색, 점선 여부)
+    "고위험": (HIGH_T, HIGH, HIGH, False),
+    "주의": (WATCH_T, WATCH, WATCH, False),
+    "정상": ("FFFFFF", LINE, NORMAL, False),
+    "미수신": (OFF_T, OFF, SUB, True),
+}
+SPARK = {  # 최근 14일 위험 점수 모양 (0=위, 1=아래)
+    "고위험": [0.9, 0.88, 0.85, 0.86, 0.8, 0.7, 0.62, 0.5, 0.4, 0.3, 0.22, 0.15, 0.1, 0.06],
+    "주의": [0.85, 0.86, 0.84, 0.8, 0.82, 0.75, 0.7, 0.68, 0.6, 0.55, 0.5, 0.45, 0.42, 0.4],
+    "정상": [0.85, 0.87, 0.84, 0.86, 0.85, 0.83, 0.86, 0.84, 0.85, 0.86, 0.84, 0.85, 0.83, 0.85],
+}
+
+
+def _demo_fleet():
+    """시연용 30대 (HGST 16 · Toshiba 14). 정렬: 상태(고위험→주의→미수신→정상) → 위험 점수."""
+    import random
+    rnd = random.Random(4)
+    hgst = [("8HJ2K4LH", "고위험", 0.9951, 6), ("2TG8RZ6D", "주의", 0.9861, 1), ("5PGK1J3F", "주의", 0.9852, 2),
+            ("7LKZ0Q2C", "미수신", None, 2)]
+    tosh = [("X880A0D2F97G", "고위험", 0.9123, 4), ("Y1C0A07EF97G", "주의", 0.5410, 3),
+            ("Z2D0A1B3F97G", "주의", 0.4875, 1), ("61M0A0KLF97G", "미수신", None, 1)]
+    abc = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"
+    for _ in range(16 - len(hgst)):
+        hgst.append(("".join(rnd.choice(abc) for _ in range(8)), "정상", rnd.uniform(0.002, 0.9), 0))
+    for _ in range(14 - len(tosh)):
+        tosh.append(("".join(rnd.choice(abc) for _ in range(8)) + "F97G", "정상", rnd.uniform(0.001, 0.2), 0))
+    order = {"고위험": 0, "주의": 1, "미수신": 2, "정상": 3}
+    key = lambda d: (order[d[1]], -(d[2] or 0))  # noqa: E731
+    return [("HGST", sorted(hgst, key=key)), ("Toshiba", sorted(tosh, key=key))]
+
+
+def disk_tile(sl, x, y, w, h, serial, state, score, days, s, selected=False, big=False):
+    """디스크 1대 = 타일 1장. big=True면 설명용으로 크게 그린다."""
+    bg, border, score_c, dashed = STATE_STYLE[state]
+    box(sl, x, y, w, h, fill=bg, line=MARK if selected else border, lw=2.25 if selected else (1.25 if big else 0.75),
+        dash=MSO_LINE_DASH_STYLE.DASH if dashed and not selected else None)
+    pad = 0.05 * (3 if big else 1)
+    label(sl, x + pad, y + 0.04 * h, w - 2 * pad, 0.3 * h, serial, size=(15 if big else 5.4 * s), bold=True)
+    if state == "미수신":
+        val = f"미수신 {days}일"
+    else:
+        val = f"{score:.4f}" + (f" · {days}일" if days else "")
+    label(sl, x + pad, y + 0.33 * h, w - 2 * pad, 0.28 * h, val, size=(20 if big else 5.4 * s), bold=state != "정상",
+          color=score_c)
+    if state in SPARK:
+        pts = SPARK[state]
+        sx, sw, sy, shh = x + pad, w - 2 * pad, y + 0.66 * h, 0.28 * h
+        step = sw / (len(pts) - 1)
+        polyline(sl, [(sx + i * step, sy + v * shh) for i, v in enumerate(pts)], color=score_c,
+                 width=1.5 if big else 0.75)
+
+
+MAP_SECTIONS = {"head": (0.055, 0.115), "filter": (0.125, 0.19), "summary": (0.205, 0.25),
+                "map": (0.265, 0.70), "detail": (0.715, 0.99)}
+MAP_NO = {"head": 7, "filter": 8, "summary": 9, "map": 10, "detail": 11}
+
+
+def wire_map(sl, X, Y, W, H, focus=()):
+    """전체 디스크 현황(OPS-02) 와이어프레임."""
+    fx, fy, s = chrome(sl, X, Y, W, H)
+
+    # 7 상단 · 돌아가기
+    y0, _ = MAP_SECTIONS["head"]
+    label(sl, fx(L), fy(y0 - 0.004), 0.4 * W, 0.025 * H, "‹ 관제 화면으로", size=6 * s, bold=True, color=MARK)
+    label(sl, fx(L), fy(y0 + 0.02), 0.6 * W, 0.04 * H, "전체 디스크 현황", size=12 * s, bold=True, color=NAVY)
+    status_right(sl, fx, fy, y0, W, H, s)
+
+    # 8 필터 바
+    y0, _ = MAP_SECTIONS["filter"]
+    filter_bar(sl, fx, fy, y0, W, H, s,
+               [("제조사", "전체"), ("상태", "전체"), ("정렬", "상태 → 위험 점수"), ("기준일", "2026-09-30")])
+
+    # 9 상태 요약
+    y0, y1 = MAP_SECTIONS["summary"]
+    ch = (y1 - y0) * H
+    label(sl, fx(L), fy(y0), 0.2 * W, ch, (("모니터링 ", False, SUB), ("30대", True, TEXT)), size=8 * s,
+          anchor=MSO_ANCHOR.MIDDLE)
+    chips = [("고위험 2", HIGH, HIGH_T), ("주의 5", WATCH, WATCH_T), ("정상 21", NORMAL, "FFFFFF"),
+             ("미수신 2", SUB, OFF_T)]
+    cx = fx(0.2)
+    for t, c, bg in chips:
+        box(sl, cx, fy(y0) + ch * 0.12, 0.13 * W, ch * 0.76, fill=bg, line=c, shape=MSO_SHAPE.ROUNDED_RECTANGLE,
+            text=t, size=6.5 * s, bold=True, color=c, align=PP_ALIGN.CENTER, margin=0)
+        cx += 0.145 * W
+    label(sl, fx(0.79), fy(y0), 0.185 * W, ch, "HGST 16 · Toshiba 14", size=6 * s, color=SUB,
+          align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+
+    # 10 디스크 맵
+    y0, y1 = MAP_SECTIONS["map"]
+    cols, gap, head_h, group_gap = 8, 0.05, 0.17, 0.06
+    tw = (INNER * W - (cols - 1) * gap) / cols
+    th = ((y1 - y0) * H - 2 * head_h - group_gap - 2 * gap) / 4
+    yy = fy(y0)
+    for maker, disks in _demo_fleet():
+        label(sl, fx(L), yy, 0.5 * W, head_h, (("" + maker, True, TEXT), (f"  {len(disks)}대", False, SUB)),
+              size=6.5 * s, anchor=MSO_ANCHOR.MIDDLE)
+        yy += head_h
+        for k, (serial, state, score, days) in enumerate(disks):
+            r, c = divmod(k, cols)
+            disk_tile(sl, fx(L) + c * (tw + gap), yy + r * (th + gap), tw, th, serial, state, score, days, s,
+                      selected=serial == "8HJ2K4LH")
+        rows = (len(disks) + cols - 1) // cols
+        yy += rows * th + (rows - 1) * gap + group_gap
+
+    # 11 선택 디스크 상세
+    y0, y1 = MAP_SECTIONS["detail"]
+    label(sl, fx(L), fy(y0), 0.75 * W, 0.035 * H,
+          (("8HJ2K4LH", True, TEXT), ("  HGST · HUH721212ALN604", False, SUB)), size=7 * s, anchor=MSO_ANCHOR.MIDDLE)
+    box(sl, fx(0.5), fy(y0) + 0.02, 0.09 * W, 0.028 * H, fill=HIGH, line=None, shape=MSO_SHAPE.ROUNDED_RECTANGLE,
+        text="고위험", size=6 * s, bold=True, color="FFFFFF", align=PP_ALIGN.CENTER, margin=0)
+    pw = (INNER / 2 - 0.008) * W
+    lx, rx = fx(L), fx(L + INNER / 2 + 0.008)
+    pt, pb = fy(y0 + 0.045), fy(y1)
+    box(sl, lx, pt, pw, pb - pt, fill="FFFFFF", line=LINE)
+    label(sl, lx + 0.08, pt + 0.03, pw - 0.1, 0.03 * H, "위험 점수 추이 (30일)", size=6.5 * s, bold=True)
+    gt, gb = pt + 0.25, pb - 0.08
+    gh = gb - gt
+    line(sl, lx + 0.12, gt + gh * 0.15, lx + pw - 0.1, gt + gh * 0.15, color=HIGH, width=0.9, dash=MSO_LINE_DASH_STYLE.DASH)
+    line(sl, lx + 0.12, gt + gh * 0.35, lx + pw - 0.1, gt + gh * 0.35, color=WATCH, width=0.9, dash=MSO_LINE_DASH_STYLE.DASH)
+    vals = [0.9, 0.88, 0.92, 0.85, 0.9, 0.86, 0.8, 0.82, 0.7, 0.62, 0.5, 0.42, 0.3, 0.2, 0.12, 0.08]
+    step = (pw - 0.3) / (len(vals) - 1)
+    polyline(sl, [(lx + 0.15 + i * step, gt + v * gh) for i, v in enumerate(vals)], color=NAVY, width=1.25)
+    box(sl, rx, pt, pw, pb - pt, fill="FFFFFF", line=LINE)
+    kv = [("가동 상태", "데이터 수신 중"), ("가동 시간", "31,240시간"), ("연속 경보", "6일"),
+          ("주요 원인", "smart_197 증가 +24"), ("권장 조치", "즉시 교체·이관"), ("점검 순위", "1위")]
+    kh = (pb - pt - 0.1) / 3
+    for k, (n, v) in enumerate(kv):
+        c, r = divmod(k, 3)
+        kx = rx + 0.1 + c * (pw / 2)
+        label(sl, kx, pt + 0.05 + r * kh, pw / 2 - 0.12, kh,
+              [((n, False, SUB),), ((v, True, HIGH if n == "권장 조치" else TEXT),)], size=6 * s,
+              anchor=MSO_ANCHOR.MIDDLE)
+
+    focus_marks(sl, X, W, H, fx, fy, MAP_SECTIONS, MAP_NO, focus)
 
 
 WIRE = (0.55, 1.3, 7.3, 5.7)  # 상세 슬라이드의 와이어프레임 위치
@@ -361,27 +524,30 @@ label(sl, 1.1, 6.3, 11, 0.4, f"{VERSION}  ·  {DATE}  ·  마감 2026-12-23 12:0
 # ================================================================ 2 개요
 sl = new_slide("1. 개요", "누가, 왜, 무엇을 보는 화면인가")
 blocks = [
-    ("목적", ["운영자가 열자마자 \"오늘 어떤 디스크를 먼저 점검·교체해야 하는지\" 한눈에 보는 단일 페이지 관제 화면",
+    ("목적", ["운영자가 열자마자 \"오늘 어떤 디스크를 먼저 점검·교체해야 하는지\" 한눈에 보는 관제 화면 (OPS-01)",
+             "'모니터링 디스크' 카드를 누르면 디스크 전체를 한 대씩 보는 전체 디스크 현황 (OPS-02)",
              "연구·시뮬레이션·업로드 탭은 만들지 않는다"]),
     ("사용자", ["데이터센터·인프라 운영자 (수만 ~ 십만 대 HDD 관리)", "모델 내부를 몰라도 등급과 권장 조치만 보고 행동할 수 있어야 한다"]),
     ("핵심 질문", ["지금 위험한 디스크는 몇 대인가?  →  KPI 카드",
                  "경보가 늘고 있나, 어디에 몰려 있나?  →  현황 차트",
-                 "무엇부터, 왜 점검하나?  →  우선 점검 테이블 · 드릴다운"]),
+                 "무엇부터, 왜 점검하나?  →  우선 점검 테이블 · 드릴다운",
+                 "디스크 전체가 지금 어떤 상태인가?  →  전체 디스크 현황 (OPS-02)"]),
     ("지표 원칙", ["Accuracy는 쓰지 않는다 (정상 99.8%+ 극심한 불균형)",
                  "고위험·주의 대수, Drive Recall, Drive Precision, FA/1k, 평균 사전 감지 일수(Lead Time)"]),
     ("기술 스택", ["Python 3.11+, Streamlit (layout=\"wide\"), Plotly, Pandas",
                  "streamlit run ops_dashboard/app.py 한 줄로 실행 · 기존 다중 페이지 앱과 분리된 별도 폴더"]),
 ]
-y = 1.35
+y = 1.3
 for head, items in blocks:
-    box(sl, 0.55, y, 1.9, 0.95, fill=NAVY, line=None, text=head, size=13, bold=True, color="FFFFFF",
+    bh = 0.36 + 0.21 * len(items)  # 항목 수에 맞춰 높이를 정한다
+    box(sl, 0.55, y, 1.9, bh, fill=NAVY, line=None, text=head, size=13, bold=True, color="FFFFFF",
         align=PP_ALIGN.CENTER)
-    box(sl, 2.45, y, 10.45, 0.95, fill=BG, line=None,
+    box(sl, 2.45, y, 10.45, bh, fill=BG, line=None,
         text=[(("• ", True, MARK), (t, False, TEXT)) for t in items], size=11, margin=0.2)
-    y += 1.12
+    y += bh + 0.14
 
 # ================================================================ 3 정보 구조
-sl = new_slide("2. 정보 구조와 데이터 흐름", "단일 페이지, 위에서 아래로 읽는 순서 = 운영자의 판단 순서")
+sl = new_slide("2. 정보 구조와 데이터 흐름", "관제 화면은 위에서 아래로 = 운영자의 판단 순서, 전체가 궁금하면 OPS-02로")
 flow = [("1", "상태 표시", "데이터 출처 · 기준"), ("2", "필터 바", "범위 좁히기"), ("3", "KPI 카드", "몇 대가 위험한가"),
         ("4", "현황 차트", "추세와 분포"), ("5", "우선 점검 테이블", "무엇부터 점검하나"), ("6", "상세 드릴다운", "왜 위험한가")]
 x = 0.55
@@ -391,6 +557,9 @@ for n, t, d in flow:
     marker(sl, n, x - 0.1, 1.38)
     if n != "6":
         label(sl, x + 1.97, 1.85, 0.2, 0.4, "›", size=20, bold=True, color=SUB, align=PP_ALIGN.CENTER)
+    if n == "3":
+        label(sl, x - 0.3, 2.62, 2.55, 0.22, "카드 클릭 → OPS-02 전체 디스크 현황", size=8.5, bold=True, color=MARK,
+              align=PP_ALIGN.CENTER)
     x += 2.1
 label(sl, 0.55, 2.85, 12, 0.35, "데이터 흐름", size=13, bold=True, color=NAVY)
 fl = [("팀원 모델 예측 결과", "디스크-일별 risk_score\n(제조사별 노트북 산출물)", BG),
@@ -416,7 +585,7 @@ label(sl, 0.55, 4.85, 9.1, 2.0, [
 ], size=11, spacing=5)
 
 # ================================================================ 4 전체 레이아웃
-sl = new_slide("3. 전체 화면 레이아웃", "첫 화면 = 제조사 '전체', 기준일 = 데이터 마지막 날")
+sl = new_slide("3. 전체 화면 레이아웃", "첫 화면 = 제조사 '전체', 기준일 = 데이터 마지막 날", screen_id="OPS-01")
 wire(sl, *WIRE)
 rows = [["번호", "영역", "설명"],
         ["1", "상태 표시", "데이터 출처(샘플/실제), 모델 기준일, 평가 대기 제조사 안내"],
@@ -430,7 +599,7 @@ notes(sl, 5.0, ["사이드바 없이 한 페이지, 위→아래 스크롤", "�
                 "수치는 모두 예시. 실제 값은 데이터와 models.json에서 나온다"], h=1.8)
 
 # ================================================================ 5 상태 + 필터
-sl = new_slide("4. 상태 표시 · 필터 바", "보고 있는 데이터가 무엇인지 먼저 알리고, 범위를 좁힌다")
+sl = new_slide("4. 상태 표시 · 필터 바", "보고 있는 데이터가 무엇인지 먼저 알리고, 범위를 좁힌다", screen_id="OPS-01")
 wire(sl, *WIRE, focus=("status", "filter"))
 section_title(sl, 1, "상태 표시", 1.3)
 notes(sl, 1.65, ["\"샘플 데이터\" 주황 배지: 실제 예측 결과 연결 전. 연결 후 \"실제 예측 결과 · 2026 Q3\"로 바뀜",
@@ -447,23 +616,24 @@ notes(sl, 5.7, ["제조사가 '전체'여도 판정은 제조사별 임계값으
                 "기준일을 옮기면 그날 운영자가 봤을 화면을 재현 (발표 시연용)"], size=9, h=1.2)
 
 # ================================================================ 6 KPI
-sl = new_slide("5. KPI 카드", "4장의 카드로 \"지금 몇 대가 위험한가\"에 답한다")
+sl = new_slide("5. KPI 카드", "4장의 카드로 \"지금 몇 대가 위험한가\"에 답한다", screen_id="OPS-01")
 wire(sl, *WIRE, focus=("kpi",))
 section_title(sl, 3, "KPI 카드", 1.3)
 rows = [["카드", "큰 숫자", "보조 문구"],
-        ["모니터링 디스크", "기준일 데이터가 들어온 디스크 수\n(평가 대기 제조사 제외)", "집계 제조사 이름"],
+        ["모니터링 디스크", "기준일 데이터가 들어온 디스크 수\n(평가 대기 제조사 제외)", "집계 제조사 이름\n클릭 → OPS-02"],
         [("2티어 고위험", HIGH), "점수 ≥ 2티어 임계값 대수", "즉시 교체·데이터 이관 권장"],
         [("1티어 주의", WATCH), "1티어 ≤ 점수 < 2티어 대수", "백업·집중 모니터링 권장"],
         ["오경보율 · 사전 감지", "고위험 기준 FA/1k", "주의 기준 FA/1k · 평균 Lead Time"]]
 table(sl, RX, 1.68, RW, rows, [1.35, 1.9, 1.53], size=8.5, row_h=0.55)
-notes(sl, 4.6, ["고위험·주의 대수에는 연속 경보 필터가 적용된다",
+notes(sl, 4.6, ["'모니터링 디스크' 카드(전체 보기 ›)를 누르면 전체 디스크 현황(OPS-02)으로 넘어간다",
+                "고위험·주의 대수에는 연속 경보 필터가 적용된다",
                 "오경보율·사전 감지는 models.json의 2026 Q3 검증값. 운영 중엔 정답이 없으므로 출처를 카드에 표기",
                 "'전체'일 때는 제조사별 값을 디스크 수로 가중 평균. 값이 없는 제조사는 그 지표에서만 제외(\"—\" 표시)",
                 "▸ 펼치면 제조사별 Drive Recall · Drive Precision · Row Precision · FA/1k · Lead Time · PR-AUC 표",
                 "Accuracy는 어디에도 표시하지 않는다"], size=9, h=2.4)
 
 # ================================================================ 7 차트
-sl = new_slide("6. 현황 차트", "경보가 늘고 있는지, 어디에 몰려 있는지")
+sl = new_slide("6. 현황 차트", "경보가 늘고 있는지, 어디에 몰려 있는지", screen_id="OPS-01")
 wire(sl, *WIRE, focus=("chart",), variant="maker")
 section_title(sl, 4, "현황 차트 (좌우 2개)", 1.3)
 rows = [["", "왼쪽: 일별 경보 추이", "오른쪽: 경보 분포"],
@@ -478,7 +648,7 @@ notes(sl, 4.7, ["막대에 마우스를 올리면 날짜와 티어별 대수 표
                 "색은 화면 전체에서 고위험 빨강 · 주의 주황 · 정상 초록으로 통일"], size=9, h=1.6)
 
 # ================================================================ 8 테이블
-sl = new_slide("7. 우선 점검 대상 테이블", "\"무엇부터 점검하나\" — 등급 → 연속 경보 일수 → 위험 점수 순")
+sl = new_slide("7. 우선 점검 대상 테이블", "\"무엇부터 점검하나\" — 등급 → 연속 경보 일수 → 위험 점수 순", screen_id="OPS-01")
 wire(sl, *WIRE, focus=("table",))
 section_title(sl, 5, "우선 점검 테이블", 1.3)
 rows = [["컬럼", "내용"],
@@ -494,7 +664,7 @@ notes(sl, 5.15, ["검색: 시리얼·모델 부분 일치 · 헤더 클릭으로
                  "행을 클릭하면 아래 상세 드릴다운이 그 디스크로 바뀐다"], size=9, h=1.5)
 
 # ================================================================ 9 드릴다운
-sl = new_slide("8. 상세 드릴다운", "\"왜 위험한가\" — 선택한 디스크 1대의 최근 30일")
+sl = new_slide("8. 상세 드릴다운", "\"왜 위험한가\" — 선택한 디스크 1대의 최근 30일", screen_id="OPS-01")
 wire(sl, *WIRE, focus=("drill",))
 section_title(sl, 6, "상세 드릴다운 (좌우 2개)", 1.3)
 rows = [["", "내용"],
@@ -507,8 +677,65 @@ notes(sl, 4.7, ["임계선은 그 디스크 제조사의 값으로 그린다",
                 "점수가 임계선을 언제 넘었는지 = 사전 감지 시점을 바로 보여 준다",
                 "SMART 값이 같이 오르면 운영자가 모델 판단을 납득할 수 있다"], size=9, h=1.6)
 
-# ================================================================ 10 판정 규칙
-sl = new_slide("9. 판정 규칙", "등급은 제조사별로 Q2 검증에서 고정한 임계값으로 매긴다")
+# ================================================================ 10 OPS-02 전체 디스크 현황
+sl = new_slide("9. 전체 디스크 현황 (OPS-02)", "'모니터링 디스크' 카드를 누르면 — 디스크 1대 = 타일 1장으로 전체 가동 상황을 본다",
+               screen_id="OPS-02", screen_name="전체 디스크 현황")
+wire_map(sl, *WIRE)
+rows = [["번호", "영역", "설명"],
+        ["7", "상단 · 돌아가기", "‹ 관제 화면으로, 데이터 출처 배지, 모델 기준일"],
+        ["8", "필터 바", "제조사 · 상태 · 정렬 · 기준일\n(제조사·기준일은 OPS-01과 같은 값)"],
+        ["9", "상태 요약", "전체 대수와 고위험·주의·정상·미수신 대수\n칩을 누르면 그 상태만 남긴다"],
+        ["10", "디스크 맵", "디스크 1대 = 타일 1장, 제조사별로 묶음\n타일 색 = 현재 상태"],
+        ["11", "선택 디스크 상세", "위험 점수 30일 추이 + 가동 상태·가동 시간·\n원인·권장 조치"]]
+table(sl, RX, 1.3, RW, rows, [0.5, 1.3, 2.98], size=9, row_h=0.52)
+notes(sl, 4.55, ["진입: OPS-01 '모니터링 디스크' 카드 클릭 · 주소 ?view=disks로 바로 열기도 가능",
+                 "경보 목록(OPS-01 표)에 안 뜨는 정상·미수신 디스크까지 한 화면에서 본다",
+                 "시연 세트는 30대(HGST 16 · Toshiba 14)라 전부 개별 타일로 보인다",
+                 "기본 선택 = 맵의 첫 타일 (가장 위험한 디스크)"], size=9, h=2.3)
+
+# ================================================================ 11 OPS-02 타일과 규모별 표시
+sl = new_slide("10. 디스크 타일과 규모별 표시", "타일 한 장에서 상태·점수·추세를 읽고, 대수가 많아지면 정상 디스크는 묶는다",
+               screen_id="OPS-02", screen_name="전체 디스크 현황")
+label(sl, 0.55, 1.3, 7.3, 0.3, "타일 구성", size=13, bold=True, color=NAVY)
+tx, ty, tw_, th_ = 0.85, 1.75, 3.2, 1.75
+disk_tile(sl, tx, ty, tw_, th_, "8HJ2K4LH", "고위험", 0.9951, 6, 1, big=True)
+callouts = [("a", ty + 0.07 * th_, "시리얼 (마우스를 올리면 모델·주요 원인 툴팁)"),
+            ("b", ty + 0.4 * th_, "위험 점수 · 연속 경보 일수 (글자색 = 상태)"),
+            ("c", ty + 0.78 * th_, "최근 14일 위험 점수 추이 (오르는 중인지)")]
+for k, yy, t in callouts:
+    line(sl, tx + tw_ + 0.05, yy + 0.12, 4.45, yy + 0.12, color=MARK, width=1)
+    marker(sl, k, 4.45, yy - 0.015)
+    label(sl, 4.82, yy, 3.0, 0.3, t, size=10)
+label(sl, 4.82, ty + 1.9, 3.0, 0.5, "배경·테두리 색 = 상태 (색만으로 구분하지 않게 점수 옆에 글자도)", size=9, color=SUB)
+label(sl, 0.55, 3.95, 7.3, 0.3, "상태별 모양", size=13, bold=True, color=NAVY)
+samples = [("8HJ2K4LH", "고위험", 0.9951, 6, False, "고위험\n빨강 테두리"),
+           ("2TG8RZ6D", "주의", 0.9861, 1, False, "주의\n주황 테두리"),
+           ("4QXN7WAB", "정상", 0.0312, 0, False, "정상\n초록 점수"),
+           ("7LKZ0Q2C", "미수신", None, 2, False, "미수신\n회색 점선 · 끊긴 일수"),
+           ("8HJ2K4LH", "고위험", 0.9951, 6, True, "선택됨\n파란 굵은 테두리")]
+sx = 0.55
+for serial, state, score, days, sel, cap in samples:
+    disk_tile(sl, sx, 4.4, 1.3, 0.85, serial, state, score, days, 1.55, selected=sel)
+    label(sl, sx, 5.33, 1.35, 0.5, cap, size=8.5, color=SUB)
+    sx += 1.5
+label(sl, 0.55, 6.05, 7.3, 0.8, [
+    (("• ", True, MARK), ("미수신 = 최근 7일 안에 데이터가 있었는데 기준일에 없는 디스크 (가동 중단·교체 의심)", False, TEXT)),
+    (("• ", True, MARK), ("정렬 기본값: 상태(고위험 → 주의 → 미수신 → 정상) → 위험 점수 높은 순", False, TEXT)),
+], size=9.5, spacing=3)
+section_title(sl, 10, "규모별 표시", 1.3)
+rows = [["필터 후 대수", "표시 방법"],
+        ["200대 이하\n(시연 30대)", "모든 디스크를 개별 타일로"],
+        ["200대 초과\n(실운영 16만 대)", "경보·미수신 디스크만 개별 타일\n정상은 모델별 묶음 타일\n(예: HUH721212ALN604 정상 12,340대)"],
+        ["묶음 타일 클릭", "그 모델의 정상 디스크 목록 표\n(검색 · CSV)"]]
+table(sl, RX, 1.68, RW, rows, [1.55, 3.23], size=9, row_h=0.62)
+section_title(sl, 11, "동작", 4.4)
+notes(sl, 4.75, ["타일을 누르면 아래 '선택 디스크 상세'가 그 디스크로 바뀐다 (OPS-01 드릴다운과 같은 차트)",
+                 "가동 시간은 smart_9_raw가 있을 때만 표시",
+                 "구현: Plotly 사각형 격자 + on_select로 클릭 받기, 화면 전환은 st.session_state"],
+      size=9, h=2.0)
+
+# ================================================================ 12 판정 규칙
+sl = new_slide("11. 판정 규칙", "등급은 제조사별로 Q2 검증에서 고정한 임계값으로 매긴다")
 rows = [["제조사", "선정 모델", "1티어 (주의)", "2티어 (고위험)", "상태"],
         ["HGST", "Ens_B2_Blend90_10\n(XGB+HGB 90% + IF 10%)", "0.9845", "0.9883", ("반영", NORMAL)],
         ["Toshiba", "Ens_A3_Prob2\n(XGB+HGB)", "0.3306", "0.6909", ("반영", NORMAL)],
@@ -525,6 +752,7 @@ box(sl, 8.55, 1.4, 4.35, 5.3, fill=BG, line=None, margin=0.25, anchor=MSO_ANCHOR
     (("• ", True, MARK), ("점수 ≥ 2티어 → ", False, TEXT), ("고위험", True, HIGH)),
     (("• ", True, MARK), ("1티어 ≤ 점수 < 2티어 → ", False, TEXT), ("주의", True, WATCH)),
     (("• ", True, MARK), ("그 외 → ", False, TEXT), ("정상", True, NORMAL)),
+    (("• ", True, MARK), ("최근 7일 안에 데이터가 있었는데 기준일에 없음 → ", False, TEXT), ("미수신", True, SUB)),
     (("연속 경보 일수", True, NAVY),),
     (("• ", True, MARK), ("기준일까지 끊김 없이 주의 이상이었던 날 수", False, TEXT)),
     (("• ", True, MARK), ("하루라도 정상이면 0부터 다시 센다", False, TEXT)),
@@ -534,19 +762,20 @@ box(sl, 8.55, 1.4, 4.35, 5.3, fill=BG, line=None, margin=0.25, anchor=MSO_ANCHOR
     (("• ", True, MARK), ("1단계(2025 Q2~2026 Q1 학습 → Q2 검증)에서 정하고, 2단계 테스트(Q3)에 그대로 적용", False, TEXT)),
 ])
 
-# ================================================================ 11 데이터 명세
-sl = new_slide("10. 데이터 명세", "대시보드가 읽는 파일 3개")
+# ================================================================ 13 데이터 명세
+sl = new_slide("12. 데이터 명세", "대시보드가 읽는 파일 3개")
 rows = [["컬럼", "타입", "필수", "설명"],
         ["date", "날짜", "O", "하루 단위"],
         ["manufacturer", "문자", "O", "models.json의 이름과 같게"],
         ["serial_number · model", "문자", "O", ""],
         ["risk_score", "0~1 실수", "O", "선정 모델 최종 점수"],
         ["smart_5/187/197/198_raw", "실수", "O", "드릴다운용"],
+        ["smart_9_raw", "실수", "선택", "가동 시간 (OPS-02 상세)"],
         ["iforest_score", "실수", "선택", "원인 규칙용"],
         ["top_reason", "문자", "선택", "모델이 뽑은 원인"],
         ["failure", "0/1", "선택", "테스트 정답 (검증 비교용)"]]
 label(sl, 0.55, 1.3, 6.5, 0.3, "data/scores.parquet — 디스크-일 1행", size=12, bold=True, color=NAVY)
-table(sl, 0.55, 1.68, 6.5, rows, [2.2, 1.0, 0.6, 2.7], size=9, row_h=0.38)
+table(sl, 0.55, 1.68, 6.5, rows, [2.2, 1.0, 0.6, 2.7], size=9, row_h=0.34)
 label(sl, 7.4, 1.3, 5.5, 0.3, "data/fleet_counts.parquet — 전체 대수", size=12, bold=True, color=NAVY)
 rows = [["컬럼", "설명"], ["date · manufacturer · model", "날짜 · 제조사 · 모델"], ["n_drives", "그날 데이터가 들어온 디스크 수"]]
 table(sl, 7.4, 1.68, 5.5, rows, [2.4, 3.1], size=9, row_h=0.38)
@@ -558,19 +787,21 @@ label(sl, 0.55, 5.35, 12.3, 1.5, [
     (("용량 줄이기", True, NAVY),),
     (("• ", True, MARK), ("Q3 원본 2,200만 행은 그대로 못 쓴다 → 한 번이라도 1티어 이상이 된 디스크의 일별 행만 남기고, 나머지는 대수만 집계", False, TEXT)),
     (("• ", True, MARK), ("임계값을 낮추면 새로 걸리는 디스크가 빠져 있을 수 있으므로 build_ui_data.py를 다시 실행 (올리는 건 그대로 된다)", False, TEXT)),
+    (("• ", True, MARK), ("OPS-02 디스크 맵은 정상 디스크도 개별 행이 필요 → 시연용 30대 세트는 정상 디스크의 일별 행까지 남긴다", False, TEXT)),
 ], size=10, spacing=4)
 
-# ================================================================ 12 디자인
-sl = new_slide("11. 디자인 가이드", "엔터프라이즈 인프라 관제 톤")
+# ================================================================ 14 디자인
+sl = new_slide("13. 디자인 가이드", "엔터프라이즈 인프라 관제 톤")
 chips = [(HIGH, "고위험", "2티어 배지 · 카드 · 막대 · 2티어 임계선"), (WATCH, "주의", "1티어 배지 · 카드 · 막대 · 1티어 임계선"),
-         (NORMAL, "정상", "정상 상태 · 반영 완료 표시"), (NAVY, "기본 강조", "제목 · 선 그래프"), (SUB, "보조 글자", "설명 · 출처 · 단위")]
+         (NORMAL, "정상", "정상 상태 · 반영 완료 표시"), (OFF, "미수신", "OPS-02 미수신 타일 (점선 테두리)"),
+         (NAVY, "기본 강조", "제목 · 선 그래프"), (SUB, "보조 글자", "설명 · 출처 · 단위")]
 y = 1.4
 for c, n, d in chips:
     box(sl, 0.55, y, 0.9, 0.6, fill=c, line=None)
     label(sl, 1.65, y + 0.02, 2.0, 0.3, n, size=12, bold=True)
     label(sl, 1.65, y + 0.3, 2.0, 0.3, f"#{c}", size=9, color=SUB)
     label(sl, 3.5, y + 0.15, 3.2, 0.3, d, size=10)
-    y += 0.85
+    y += 0.8
 box(sl, 7.2, 1.4, 5.7, 4.25, fill=BG, line=None, margin=0.25, anchor=MSO_ANCHOR.TOP, size=10.5, spacing=6, text=[
     (("원칙", True, NAVY),),
     (("• ", True, MARK), ("한국어 UI, 이모지·과한 장식·그라데이션 없음", False, TEXT)),
@@ -583,8 +814,8 @@ box(sl, 7.2, 1.4, 5.7, 4.25, fill=BG, line=None, margin=0.25, anchor=MSO_ANCHOR.
     (("• ", True, MARK), ("값이 없으면 \"—\"", False, TEXT)),
 ])
 
-# ================================================================ 13 운영·일정
-sl = new_slide("12. 변경 절차와 일정", "팀원 학습 결과가 바뀔 때 할 일")
+# ================================================================ 15 운영·일정
+sl = new_slide("14. 변경 절차와 일정", "팀원 학습 결과가 바뀔 때 할 일")
 rows = [["바뀐 것", "할 일", "코드 수정"],
         ["임계값 · 선정 모델 · 검증 수치", "config/models.json 숫자 수정 → 브라우저 새로고침", ("없음", NORMAL)],
         ["예측 점수 (모델 재학습)", "build_ui_data.py 실행 → 서빙 파일 교체", ("없음", NORMAL)],
@@ -592,12 +823,13 @@ rows = [["바뀐 것", "할 일", "코드 수정"],
         ["화면 구성 변경", "app.py / dashboard 모듈 수정", ("있음", WATCH)]]
 table(sl, 0.55, 1.4, 12.3, rows, [3.2, 7.5, 1.6], size=10.5, row_h=0.5)
 rows = [["일정", "할 일"],
-        ["12/21 (월)", "화면기획 확정 · 서빙 파일 형식 팀 공유"],
-        ["12/22 (화) 오전", "샘플 데이터로 6개 영역 완성 + 판정 로직 테스트"],
+        ["12/21 (월)", "화면기획 확정 (v0.2: 전체 디스크 현황 OPS-02 추가) · 서빙 파일 형식 팀 공유"],
+        ["12/22 (화) 오전", "샘플 데이터로 OPS-01 6개 영역 완성 + 판정 로직 테스트"],
+        ["12/22 (화) 오후", "OPS-02 전체 디스크 현황 + 시연용 30대 세트 만들기"],
         ["12/22 (화) 오후", "HGST · Toshiba 실제 예측 결과 연결"],
         ["12/22 (화) 밤", "WD 결과 나오면 추가, 안 나오면 \"평가 진행 중\"으로 발표"],
         ["12/23 (수) 오전", "발표 시연 점검 — 기준일을 옮겨 고장 전 경보 사례 시연 · 12:00 마감"]]
-table(sl, 0.55, 4.25, 12.3, rows, [2.4, 9.9], size=10.5, row_h=0.42)
+table(sl, 0.55, 4.2, 12.3, rows, [2.4, 9.9], size=10.5, row_h=0.38)
 
 prs.save(OUT)
 print("saved", OUT, "slides:", len(prs.slides))

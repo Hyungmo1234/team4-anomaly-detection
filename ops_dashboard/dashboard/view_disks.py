@@ -1,0 +1,177 @@
+"""OPS-02 전체 디스크 현황: 필터 → 상태 요약 → 디스크 맵 → 선택 디스크 상세.
+
+모니터링 대수가 INDIVIDUAL_LIMIT 이하면(시연 30대) 모든 디스크를 개별 타일로 보여 준다.
+넘으면 경보·미수신 디스크만 개별 타일, 정상 디스크는 모델별 묶음 타일로 보여 준다.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pandas as pd
+import streamlit as st
+
+from dashboard import charts as C
+from dashboard import data as D
+from dashboard import disks as K
+from dashboard import style as S
+from dashboard.disk_map import GROUP_PREFIX, disk_map, disk_tiles, group_tiles, short_model
+from dashboard.view_ops import NO_BAR, failure_caption
+from dashboard.views_common import AppContext, shared_date, shared_selectbox
+
+MAP_KEY = "disk_map"
+STATE_PILL_COLORS = {K.STATE_HIGH: S.HIGH, K.STATE_WATCH: S.WATCH, K.STATE_MISSING: S.MUTED, K.STATE_NORMAL: S.NORMAL}
+
+
+def render(ctx: AppContext) -> None:
+    f1, f2, f3, f4 = st.columns(4)
+    maker = shared_selectbox(f1, "제조사", [D.ALL, *ctx.ready], "shared_maker", "disks_maker")
+    sort = f2.selectbox("정렬", K.SORTS, key="disks_sort")
+    ref = pd.Timestamp(shared_date(f3, "기준일", ctx, "shared_ref", "disks_ref"))
+    query = f4.text_input("검색", placeholder="시리얼·모델", key="disks_query")
+    makers = ctx.ready if maker == D.ALL else [maker]
+
+    states = K.disk_states(ctx.tiered, ref, maker)
+    fleet_n = D.fleet_total(ctx.fleet, ref, makers)
+    grouped = K.needs_grouping(states, fleet_n)
+    groups = K.normal_groups(ctx.fleet, states, ref, makers) if grouped else None
+    counts = K.state_counts(states)
+    if grouped:
+        counts[K.STATE_NORMAL] = int(groups["n_normal"].sum())
+
+    state = _summary(counts)
+    view = K.sort_states(K.filter_states(states, state, query), sort)
+    shown_groups = _filter_groups(groups, state, query)
+    layout = K.map_layout(view, fleet_n, shown_groups, grouped=grouped)
+    sparks = K.sparklines(ctx.tiered, layout.tiles["drive_key"], ref)
+    tiles = disk_tiles(layout.tiles, sparks) + group_tiles(layout.groups)
+    if not tiles:
+        st.info("조건에 맞는 디스크가 없습니다.")
+        return
+
+    selected = _selected_key([t.key for t in tiles])
+    fig, keys = disk_map(tiles, selected)
+    st.plotly_chart(fig, key=MAP_KEY, on_select="rerun", selection_mode="points", config=NO_BAR, width="stretch")
+    st.session_state["disk_map_keys"] = keys
+    st.session_state["disk_map_curve"] = len(fig.data) - 1
+    _map_caption(fleet_n, grouped, layout)
+
+    if selected.startswith(GROUP_PREFIX):
+        _group_detail(selected, states, layout.groups)
+    else:
+        _disk_detail(ctx, ref, states.set_index("drive_key").loc[selected])
+
+
+def _summary(counts: dict[str, int]) -> str:
+    """9 상태 요약. 누르면 그 상태만 남기는 칩(st.pills)."""
+    total = sum(counts.values())
+    options = [K.ALL_STATES, *K.STATE_ORDER]
+    S.pills_css("disk_state", [None] + [STATE_PILL_COLORS[s] for s in K.STATE_ORDER])
+    picked = st.pills(
+        "상태", options, default=K.ALL_STATES, key="disk_state", label_visibility="collapsed",
+        format_func=lambda s: f"전체 {total:,}대" if s == K.ALL_STATES else f"{s} {counts[s]:,}",
+    )
+    return picked or K.ALL_STATES  # 칩을 다시 눌러 선택을 풀면 전체
+
+
+def _filter_groups(groups: pd.DataFrame | None, state: str, query: str) -> pd.DataFrame | None:
+    if groups is None:
+        return None
+    if state not in (K.ALL_STATES, K.STATE_NORMAL):
+        return groups.iloc[0:0]
+    q = query.strip().lower()
+    return groups[groups["model"].str.lower().str.contains(q, regex=False)] if q else groups
+
+
+def _selected_key(valid: list[str]) -> str:
+    """타일 클릭(이전 실행의 맵 선택)을 반영한 현재 선택. 없거나 사라졌으면 첫 타일."""
+    event = st.session_state.get(MAP_KEY)
+    points = event["selection"]["points"] if event else []
+    sig = json.dumps(points, sort_keys=True, default=str)
+    if points and sig != st.session_state.get("disk_sel_sig"):
+        picked = _point_key(points[0])
+        if picked:
+            st.session_state["disk_selected"] = picked
+    st.session_state["disk_sel_sig"] = sig
+    chosen = st.session_state.get("disk_selected")
+    return chosen if chosen in valid else valid[0]
+
+
+def _point_key(point: dict) -> str | None:
+    custom = point.get("customdata")
+    if isinstance(custom, str):
+        return custom
+    keys = st.session_state.get("disk_map_keys", [])
+    idx = point.get("point_index", point.get("point_number"))
+    if point.get("curve_number") == st.session_state.get("disk_map_curve") and idx is not None and idx < len(keys):
+        return keys[idx]
+    return None
+
+
+def _map_caption(fleet_n: int, grouped: bool, layout: K.MapLayout) -> None:
+    notes = ["타일을 누르면 아래 상세가 그 디스크로 바뀝니다. 선은 최근 14일 위험 점수(임계값 기준 높이)."]
+    if grouped:
+        notes.append(f"모니터링 {fleet_n:,}대 중 정상 디스크는 모델별로 묶었습니다.")
+    if layout.hidden:
+        notes.append(f"개별 타일은 {K.INDIVIDUAL_LIMIT}대까지만 그립니다 (나머지 {layout.hidden:,}대는 관제 화면 표에서).")
+    st.caption(" ".join(notes))
+
+
+def _disk_detail(ctx: AppContext, ref, row: pd.Series) -> None:
+    """11 선택 디스크 상세: 위험 점수 30일 추이 + 가동 상태·원인·권장 조치."""
+    key = row.name
+    color = STATE_PILL_COLORS[row["state"]]
+    S.section(f"{row['serial_number']} · {row['manufacturer']} · {row['model']}")
+    st.markdown(S.badge(row["state"], color), unsafe_allow_html=True)
+    failure_caption(ctx, key, ref)
+    hist = D.drive_history(ctx.tiered, key, ref, 30)
+    d_l, d_r = st.columns(2)
+    with d_l:
+        st.plotly_chart(C.score_history(hist, row["tier1_thr"], row["tier2_thr"]), width="stretch", config=NO_BAR)
+    with d_r:
+        S.info_grid(_detail_items(ctx, ref, row))
+        with st.expander("SMART 5 · 187 · 197 · 198 추이"):
+            st.plotly_chart(C.smart_history(hist), width="stretch", config=NO_BAR)
+
+
+def _detail_items(ctx: AppContext, ref, row: pd.Series) -> list[tuple[str, str, str | None]]:
+    state, key = row["state"], row.name
+    alerts = D.alerts_on(ctx.tiered, ref)
+    if state in (K.STATE_HIGH, K.STATE_WATCH):
+        mine = alerts[alerts["drive_key"] == key]
+        reason = D.add_reasons(mine, ctx.tiered, ref, D.reason_rules(ctx.config))["reason"].iloc[0]
+        order = alerts.sort_values(["tier", "streak", "risk_score"], ascending=False, kind="stable")["drive_key"]
+        rank = f"{order.tolist().index(key) + 1}위 / {len(order):,}대"
+        action = D.ACTION[D.TIER_HIGH if state == K.STATE_HIGH else D.TIER_WATCH]
+    elif state == K.STATE_MISSING:
+        reason, rank, action = f"{row['days_missing']}일째 데이터 없음", "—", "전원·연결 상태 확인"
+    else:
+        reason, rank, action = "—", "—", "—"
+    hours = row["power_on_hours"]
+    alive = "데이터 수신 중" if state != K.STATE_MISSING else f"미수신 (마지막 {row['last_date']:%Y-%m-%d})"
+    return [
+        ("가동 상태", alive, S.MUTED if state == K.STATE_MISSING else None),
+        ("가동 시간", f"{hours:,.0f}시간" if pd.notna(hours) else "— (smart_9 없음)", None),
+        ("위험 점수", f"{row['risk_score']:.4f}", STATE_PILL_COLORS[state]),
+        ("연속 경보", f"{row['streak']}일", None),
+        ("주요 이상 원인", reason, None),
+        ("권장 조치", action, STATE_PILL_COLORS[state] if state != K.STATE_NORMAL else None),
+        ("우선 점검 순위", rank, None),
+    ]
+
+
+def _group_detail(key: str, states: pd.DataFrame, groups: pd.DataFrame) -> None:
+    """묶음 타일을 눌렀을 때: 그 모델의 정상 대수와, 경보 이력이 있지만 지금은 정상인 디스크 목록."""
+    maker, model = key[len(GROUP_PREFIX):].split("|", 1)
+    n = int(groups.loc[(groups["manufacturer"] == maker) & (groups["model"] == model), "n_normal"].sum())
+    S.section(f"{maker} · {short_model(maker, model)} · 정상 {n:,}대 (묶음)")
+    st.caption("경보가 난 적 없는 디스크는 서빙 파일에 일별 데이터가 없어 대수만 보여 줍니다. "
+               "아래는 이 모델에서 경보 이력이 있지만 기준일에는 정상인 디스크입니다.")
+    calm = states[(states["manufacturer"] == maker) & (states["model"] == model) & (states["state"] == K.STATE_NORMAL)]
+    table = calm[["serial_number", "risk_score", "last_date"]].rename(
+        columns={"serial_number": "시리얼", "risk_score": "위험 점수", "last_date": "마지막 수신"})
+    table["마지막 수신"] = table["마지막 수신"].dt.strftime("%Y-%m-%d")
+    st.dataframe(table, hide_index=True, width="stretch", height=min(38 + 35 * len(table), 320),
+                 column_config={"위험 점수": st.column_config.NumberColumn("위험 점수", format="%.4f")})
+    st.download_button("CSV 다운로드", table.to_csv(index=False).encode("utf-8-sig"),
+                       file_name=f"normal_{short_model(maker, model)}.csv", mime="text/csv")
