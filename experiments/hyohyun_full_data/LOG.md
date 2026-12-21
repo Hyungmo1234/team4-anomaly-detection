@@ -102,3 +102,42 @@
 - 2티어 혼동행렬: `experiments/hyohyun_full_data/results/hgst_ensemble/confusion_matrix_2tier_hgst_ensemble.png`
 - 기준선 대비 개선 비교 차트: `experiments/hyohyun_full_data/results/hgst_ensemble/baseline_vs_ensemble_hgst.png`
 - 요약 CSV: `results/hgst_ensemble/q2_val_summary.csv`, `q3_model_comparison.csv`, `q3_fixed_threshold_metrics.csv`, `q3_oracle_metrics.csv`, `feature_importance_xgb.csv`
+
+
+---
+
+## 5. Western Digital 6개 분기 전 데이터 — 효현 단일 RF (실행 커밋 `a355383`, 노트북 `Hyohyun_WD_FullData.ipynb` 변경 없음)
+- **실행 환경·시각**: 형모 님 PC (Windows, RAM 15.29 GB, 8스레드, Python 3.11) / 2026-12-21 12:11:30 ~ 13:37:06 KST (총 5,136.5초 ≈ 85분 37초, 오류·OOM 없음)
+- **설정 그대로**: `N_JOBS=4`, `MAX_SAMPLES=None` (학습 100% 전체), 테스트 2026 Q3 100% 전체. 실행 중 백그라운드 curl 다운로드와 병행되어 여유 RAM이 0.2~0.5 GB까지 내려가고 페이지 파일 사용이 있었으나 정상 완료.
+- **소요 내역**: 1차 스캔 157초, 2차 적재·전처리 401초, **RF 학습 4,524초(75.4분)**, 예측 15초.
+- **참고**: 같은 날 오전 11:23에 다른 실행이 남긴 `results/wd/` 결과(미커밋)가 있었으며, 이번 실행 결과는 그 수치와 동일.
+
+### 5-1. 데이터 규모
+- 원본 6개 파일 45,702,395행, `failure=1` 886행, 고유 고장 장비 882대. 유효율 90% 이상 SMART 17개 (HGST와 동일).
+- 학습 (`~2026-06-30`): **37,070,224행** | 장비 **92,014대** (30일 내 고장 772대) | `target_30d=1`: **20,291행 (0.0547%)**
+- 테스트 (`2026 Q3`): **8,627,289행** | 장비 **96,173대** (고장 **167대** / 정상 **96,006대**) | `target_30d=1`: **3,853행 (0.0447%)**
+
+### 5-2. 행 단위 (2026 Q3 자연비율)
+| 임계값 | Recall | Precision | F1 | PR-AUC | ROC-AUC | FA/1,000 drive-days | TP | FN | FP | TN |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.50 | 76.62% | 0.95% | 0.0187 | 0.0279 | 0.9207 | 35.74 | 2,952 | 901 | 308,323 | 8,315,113 |
+| 0.30 | 81.16% | 0.33% | 0.0066 | 0.0279 | 0.9207 | 108.26 | 3,127 | 726 | 934,029 | 7,689,407 |
+
+### 5-3. 드라이브 단위 (2026 Q3 전체 96,173대 = 고장 167대 + 정상 96,006대)
+| 기준 | 임계값 | Drive Recall | Drive Precision | 고장 포착 | 고장 미포착 | 정상 오탐 | 정상 무경보 | FA/1,000 drive-days | 평균/중앙 리드타임(일) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| thr=0.50 | 0.5000 | 81.44% | 2.25% | 136 | 31 | 5,915 | 90,091 | 35.74 | 22.6 / 30.0 |
+| thr=0.30 | 0.3000 | 86.23% | 0.83% | 144 | 23 | 17,162 | 78,844 | 108.26 | 23.0 / 30.0 |
+| 참고(Q3-oracle) Recall 70% | 0.7898 | 70.06% | 4.71% | 117 | 50 | 2,368 | 93,638 | 17.53 | 21.1 / 25.0 |
+| 참고(Q3-oracle) Recall 80% | 0.6431 | 80.24% | 3.76% | 134 | 33 | 3,433 | 92,573 | 26.09 | 21.6 / 28.0 |
+
+### 5-4. 30일 관제 시뮬레이션 (효현 원본 로직)
+- thr=0.50: 관제 지정 6,051대, 사전 백업 성공 **131대 (78.44%)**, 미포착 36대, 정상 백업 후 해제 5,915대, 30일 경과 해제 8,516회, 평균 사전 확보일 16.1일
+- thr=0.30: 관제 지정 17,307대, 사전 백업 성공 **139대 (83.23%)**, 미포착 28대, 정상 백업 후 해제 17,162대, 30일 경과 해제 25,476회, 평균 사전 확보일 16.3일
+
+### 5-5. 피처 중요도 상위
+`smart_197_raw` 30.1% > `smart_5_raw` 17.0% > `smart_196_raw` 16.2% > `smart_1_raw` 12.3% > `smart_9_raw` 4.8% > `smart_2_raw` 4.5%
+
+### 5-6. 저장 파일
+- 실행 노트북: `experiments/hyohyun_full_data/Hyohyun_WD_FullData_executed.ipynb`
+- `results/wd/`: `summary_row_metrics_wd.csv`, `summary_drive_thresholds_wd.csv`, `summary_watchlist_sim_wd.csv`, `feature_importance_wd.csv`, `dataset_stats_wd.json`, `confusion_matrix_wd_thr050.png`, `lead_time_and_importance_wd.png`
