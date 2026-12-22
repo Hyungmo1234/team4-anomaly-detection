@@ -50,6 +50,13 @@ CSS = f"""
 .ops-card .v {{ font-size: 2.05rem; font-weight: 780; line-height: 1.2; margin: 0.25rem 0 0.15rem; letter-spacing: -0.02em;
                font-variant-numeric: tabular-nums; color: #F8FAFC; }}
 .ops-card .s {{ color: {MUTED}; font-size: 0.78rem; }}
+.ops-card.alert-high {{ border-color: rgba(239,68,68,0.85) !important; animation: kpi-high 1.1s ease-in-out infinite; }}
+.ops-card.alert-watch {{ border-color: rgba(245,158,11,0.75) !important; animation: kpi-watch 1.65s ease-in-out infinite; }}
+@keyframes kpi-high {{ 0%, 100% {{ box-shadow: 0 0 0 1px rgba(239,68,68,0.5), 0 0 12px rgba(239,68,68,0.3); }}
+                      50% {{ box-shadow: 0 0 0 2px rgba(239,68,68,0.9), 0 0 26px rgba(239,68,68,0.6); }} }}
+@keyframes kpi-watch {{ 0%, 100% {{ box-shadow: 0 0 0 1px rgba(245,158,11,0.4), 0 0 10px rgba(245,158,11,0.22); }}
+                       50% {{ box-shadow: 0 0 0 2px rgba(245,158,11,0.8), 0 0 22px rgba(245,158,11,0.5); }} }}
+@media (prefers-reduced-motion: reduce) {{ .ops-card.alert-high, .ops-card.alert-watch, .ops-badge .pulse::after {{ animation: none; }} }}
 .ops-card .glow {{ position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; border-radius: 50%;
                   filter: blur(10px); opacity: 0.55; pointer-events: none; }}
 .ops-section {{ font-size: 1.02rem; font-weight: 720; margin: 0.9rem 0 0.35rem 0; color: #F1F5F9; letter-spacing: -0.01em; }}
@@ -75,13 +82,18 @@ def badge(text: str, color: str, pulse: bool = False) -> str:
             f'{dot}{html.escape(text)}</span>')
 
 
-def kpi_card(title: str, value: str, sub: str, color: str | None = None) -> None:
+ALERT_CLASS = {HIGH: "alert-high", WATCH: "alert-watch"}
+
+
+def kpi_card(title: str, value: str, sub: str, color: str | None = None, alert: bool = True) -> None:
+    """KPI 카드. 고위험·주의 색이고 alert(대수가 0보다 큼)면 테두리가 그 색으로 빛난다."""
     accent = color or MARK
     glow = f'<div class="glow" style="background:radial-gradient(circle, {tint(accent, 0.35)}, transparent 70%)"></div>'
     border = f"border-color:{tint(color, 0.45)};" if color else ""
     value_color = f"color:{color};" if color else ""
+    cls = f"ops-card {ALERT_CLASS[color]}" if alert and color in ALERT_CLASS else "ops-card"
     st.markdown(
-        f'<div class="ops-card" style="{border}">{glow}'
+        f'<div class="{cls}" style="{border}">{glow}'
         f'<div class="t"><span class="dot" style="background:{accent};box-shadow:0 0 10px {tint(accent, 0.8)}"></span>'
         f'{html.escape(title)}</div>'
         f'<div class="v" style="{value_color}">{html.escape(value)}</div>'

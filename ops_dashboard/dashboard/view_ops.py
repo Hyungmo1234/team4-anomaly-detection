@@ -28,9 +28,10 @@ def render(ctx: AppContext) -> None:
     alerts_view = D.alerts_on(ctx.tiered, ref, maker, tier_filter, min_streak)
     minutes = M.fleet_minutes(ctx) if M.is_live(ctx) else None
     _charts(ctx, ref, maker, tier_filter, min_streak, alerts_view, minutes)
-    selected_key = _priority_table(ctx, ref, alerts_view)
-    if selected_key is not None:
-        _drilldown(ctx, ref, selected_key, minutes)
+    _priority_table(ctx, ref, alerts_view)
+    from dashboard import disks as K
+    from dashboard import view_disks   # view_disks가 이 파일을 import하므로 여기서 부른다
+    view_disks.show_detail_dialog(ctx, ref, K.disk_states(ctx.tiered, ref), None, minutes)
 
 
 def _kpis(ctx: AppContext, ref, maker: str, min_streak: int, makers_in_view: list[str]) -> None:
@@ -48,9 +49,9 @@ def _kpis(ctx: AppContext, ref, maker: str, min_streak: int, makers_in_view: lis
         if st.button("전체 디스크 보기 ›", key="go_disks", type="tertiary"):
             go_to(VIEW_DISKS)
     with k2:
-        S.kpi_card("2티어 고위험", f"{n_high:,}대", "즉시 교체·데이터 이관 권장", S.HIGH)
+        S.kpi_card("2티어 고위험", f"{n_high:,}대", "즉시 교체·데이터 이관 권장", S.HIGH, alert=n_high > 0)
     with k3:
-        S.kpi_card("1티어 주의", f"{n_watch:,}대", "백업·집중 모니터링 권장", S.WATCH)
+        S.kpi_card("1티어 주의", f"{n_watch:,}대", "백업·집중 모니터링 권장", S.WATCH, alert=n_watch > 0)
     with k4:
         lead = t1m.get("lead_time_days")
         S.kpi_card(
@@ -132,9 +133,14 @@ def _priority_table(ctx: AppContext, ref, alerts_view: pd.DataFrame) -> str | No
             "연속 경보(일)": st.column_config.NumberColumn("연속 경보(일)", format="%d"),
         },
     )
-    rows = event.selection.rows
-    pos = rows[0] if rows and rows[0] < len(shown) else 0
-    return shown.index[pos]
+    rows = [r for r in event.selection.rows if r < len(shown)]
+    sig = tuple(shown.index[r] for r in rows)
+    if rows and sig != st.session_state.get("priority_sig"):   # 새로 누른 행만 상세 창을 연다
+        from dashboard import view_disks
+        view_disks.open_detail(shown.index[rows[0]])
+    st.session_state["priority_sig"] = sig
+    st.caption("행을 누르면 그 디스크의 위험 정보·기기 정보가 상세 창으로 열립니다.")
+    return shown.index[rows[0]] if rows else None
 
 
 def _drilldown(ctx: AppContext, ref, selected_key: str, minutes: pd.DataFrame | None = None) -> None:

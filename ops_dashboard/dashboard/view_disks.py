@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import html
+
 
 import pandas as pd
 import streamlit as st
@@ -67,15 +69,50 @@ def render(ctx: AppContext) -> None:
     data = DC.payload(layout.tiles, sparks, layout.groups, DC.received_times(ctx.tiered), selected,
                       minute=minutes is not None)
     clicked = DC.render(data, key=MAP_KEY)
-    if clicked and clicked in valid and clicked != selected:
+    if clicked and clicked in valid:
         st.session_state["disk_selected"] = clicked
         selected = clicked
+        open_detail(clicked)
     _map_caption(fleet_n, grouped, layout, minute=minutes is not None, live_spark=recent is not None)
 
-    if selected.startswith(GROUP_PREFIX):
-        _group_detail(selected, states, layout.groups)
+    show_detail_dialog(ctx, ref, states, layout.groups, minutes)
+
+
+# ---------------------------------------------------------------- 상세 레이어 팝업 (st.dialog)
+# 디스크(또는 관제 화면 표의 행)를 누르면 열린다. 열려 있는 동안 5초 새로고침마다 다시 그려 값이 바뀐다.
+# 닫기(X·바깥 클릭·Esc)를 누르면 on_dismiss가 상태를 지워 다음 새로고침에 다시 열리지 않는다.
+
+DIALOG_KEY = "disk_dialog"
+
+
+def open_detail(key: str) -> None:
+    st.session_state[DIALOG_KEY] = key
+
+
+def _close_detail() -> None:
+    st.session_state.pop(DIALOG_KEY, None)
+
+
+def show_detail_dialog(ctx: AppContext, ref, states: pd.DataFrame, groups: pd.DataFrame | None,
+                       minutes: pd.DataFrame | None) -> None:
+    key = st.session_state.get(DIALOG_KEY)
+    if not key:
+        return
+    if key.startswith(GROUP_PREFIX):
+        if groups is None:
+            _close_detail()
+            return
+        maker, model = key[len(GROUP_PREFIX):].split("|", 1)
+        title, body = f"{maker} · {short_model(maker, model)} 묶음", lambda: _group_detail(key, states, groups)
     else:
-        _disk_detail(ctx, ref, states.set_index("drive_key").loc[selected], minutes)
+        rows = states.set_index("drive_key")
+        if key not in rows.index:
+            _close_detail()
+            return
+        row = rows.loc[key]
+        title = f"{row['serial_number']} · {row['manufacturer']} · {short_model(row['manufacturer'], row['model'])}"
+        body = lambda: _disk_detail(ctx, ref, row, minutes, heading=False)   # noqa: E731
+    st.dialog(title, width="large", on_dismiss=_close_detail)(body)()
 
 
 def _summary(counts: dict[str, int]) -> str:
@@ -101,7 +138,7 @@ def _filter_groups(groups: pd.DataFrame | None, state: str, query: str) -> pd.Da
 
 def _map_caption(fleet_n: int, grouped: bool, layout: K.MapLayout, minute: bool = False,
                  live_spark: bool = False) -> None:
-    notes = ["디스크를 누르면 아래 상세가 그 디스크로 바뀝니다. 마우스를 올리면 모델·점수·최근 보고 시각이 보입니다."]
+    notes = ["디스크를 누르면 위험 정보·기기 정보가 상세 창으로 열립니다. 마우스를 올리면 모델·점수·최근 보고 시각이 보입니다."]
     if live_spark:
         notes.append(f"칸 안의 선은 최근 {M.RECENT_MINUTES}분 위험도(15초마다 한 점, 점선 = 주의·위험 기준)입니다.")
     elif minute:
@@ -115,12 +152,15 @@ def _map_caption(fleet_n: int, grouped: bool, layout: K.MapLayout, minute: bool 
     st.caption(" ".join(notes))
 
 
-def _disk_detail(ctx: AppContext, ref, row: pd.Series, minutes: pd.DataFrame | None = None) -> None:
+def _disk_detail(ctx: AppContext, ref, row: pd.Series, minutes: pd.DataFrame | None = None,
+                 heading: bool = True) -> None:
     """11 선택 디스크 상세: 위험 점수 30일 추이 + 가동 상태·원인·권장 조치."""
     key = row.name
     color = STATE_PILL_COLORS[row["state"]]
-    S.section(f"{row['serial_number']} · {row['manufacturer']} · {row['model']}")
-    st.markdown(S.badge(row["state"], color), unsafe_allow_html=True)
+    if heading:
+        S.section(f"{row['serial_number']} · {row['manufacturer']} · {row['model']}")
+    st.markdown(S.badge(row["state"], color) + f'<span class="ops-sub" style="margin-left:0.6rem">'
+                f'{html.escape(str(row["model"]))}</span>', unsafe_allow_html=True)
     failure_caption(ctx, key, ref)
     hist = D.drive_history(ctx.tiered, key, ref, 30)
     history_charts(hist, row, minutes, key, smart_in_expander=True,

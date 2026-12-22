@@ -38,6 +38,8 @@ CSS = """
 .livebar.late .bars span { animation: none; background: rgba(148, 163, 184, 0.4); height: 4px !important; }
 @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 14px; } }
 .card.flash { animation: arrive 1.2s ease-out; }
+.card.s-high.flash { animation: arrive 1.2s ease-out, glow-high 1.1s ease-in-out 1.2s infinite; }
+.card.s-watch.flash { animation: arrive 1.2s ease-out, glow-watch 1.65s ease-in-out 1.2s infinite; }
 @keyframes arrive { 0% { box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.65), 0 0 18px rgba(34, 197, 94, 0.45); }
                     100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
 .spark .now { animation: nowpulse 1.4s ease-in-out infinite; }
@@ -68,13 +70,28 @@ CSS = """
 @keyframes wobble { 50% { opacity: 0.75; } }
 .led { transition: fill 200ms; }
 .led.on { animation: blink 1.1s steps(2, jump-none) infinite; }
+/* 위험도가 높을수록 빨리 깜빡인다: 주의 1.5배, 고위험 2배 */
+.s-watch .led.on { animation-duration: 0.733s; }
+.s-high .led.on { animation-duration: 0.55s; }
+/* 고위험·주의 칸: 테두리가 그 색으로 빛나며 숨 쉬듯 밝아졌다 어두워진다 (고위험이 더 빠르고 강하게) */
+.card.s-high { border-color: rgba(239, 68, 68, 0.85); animation: glow-high 1.1s ease-in-out infinite; }
+.card.s-watch { border-color: rgba(245, 158, 11, 0.75); animation: glow-watch 1.65s ease-in-out infinite; }
+@keyframes glow-high {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.55), 0 0 10px rgba(239, 68, 68, 0.35); }
+  50% { box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.95), 0 0 22px rgba(239, 68, 68, 0.7); }
+}
+@keyframes glow-watch {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45), 0 0 8px rgba(245, 158, 11, 0.25); }
+  50% { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.85), 0 0 18px rgba(245, 158, 11, 0.55); }
+}
+.card.s-high.sel, .card.s-watch.sel { outline: 2px solid #3B82F6; outline-offset: 3px; }
 @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.25; } }
 .serial { font-size: 11px; font-weight: 650; color: #CBD5E1; max-width: 100%; padding: 0 2px;
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spark { width: 100%; height: 16px; display: block; margin-top: 2px; }
 .score { font-size: 13px; font-weight: 760; font-variant-numeric: tabular-nums; line-height: 1.1; letter-spacing: -0.01em; }
 @media (prefers-reduced-motion: reduce) {
-  .card, .card.flash, .led.on, .s-high .platter, .livebar .beat::after, .livebar .bars span, .spark .now { animation: none; transition: none; }
+  .card, .card.flash, .card.s-high, .card.s-watch, .led.on, .s-high .platter, .livebar .beat::after, .livebar .bars span, .spark .now { animation: none; transition: none; }
 }
 """
 
