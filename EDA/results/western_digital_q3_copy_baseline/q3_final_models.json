@@ -1,0 +1,105 @@
+{
+  "model": "Ens_A3_Prob2(XGB+HGB)",
+  "features": [
+    "smart_1_raw",
+    "smart_2_raw",
+    "smart_3_raw",
+    "smart_4_raw",
+    "smart_5_raw",
+    "smart_7_raw",
+    "smart_8_raw",
+    "smart_9_raw",
+    "smart_10_raw",
+    "smart_12_raw",
+    "smart_192_raw",
+    "smart_193_raw",
+    "smart_194_raw",
+    "smart_196_raw",
+    "smart_197_raw",
+    "smart_198_raw",
+    "smart_199_raw",
+    "smart_5_raw_d7",
+    "smart_196_raw_d7",
+    "smart_197_raw_d7",
+    "smart_198_raw_d7",
+    "smart_1_raw_d7",
+    "smart_7_raw_d7",
+    "smart_192_raw_d7",
+    "smart_193_raw_d7",
+    "smart_194_raw_d7",
+    "smart_199_raw_d7",
+    "smart_5_raw_d14",
+    "smart_196_raw_d14",
+    "smart_197_raw_d14",
+    "smart_198_raw_d14",
+    "smart_1_raw_d14",
+    "smart_7_raw_d14",
+    "smart_192_raw_d14",
+    "smart_193_raw_d14",
+    "smart_194_raw_d14",
+    "smart_199_raw_d14",
+    "smart_5_raw_pos7",
+    "smart_196_raw_pos7",
+    "smart_197_raw_pos7",
+    "smart_198_raw_pos7",
+    "any_sector_inc_7d",
+    "any_sector_inc_14d",
+    "iforest_anomaly_score"
+  ],
+  "raw_features": [
+    "date",
+    "serial_number",
+    "smart_1_raw",
+    "smart_2_raw",
+    "smart_3_raw",
+    "smart_4_raw",
+    "smart_5_raw",
+    "smart_7_raw",
+    "smart_8_raw",
+    "smart_9_raw",
+    "smart_10_raw",
+    "smart_12_raw",
+    "smart_192_raw",
+    "smart_193_raw",
+    "smart_194_raw",
+    "smart_196_raw",
+    "smart_197_raw",
+    "smart_198_raw",
+    "smart_199_raw"
+  ],
+  "train_period": {
+    "start": "2025-04-01",
+    "end": "2026-06-30"
+  },
+  "validation_period": {
+    "start": "2026-04-01",
+    "end": "2026-06-30"
+  },
+  "test_period": {
+    "start": "2026-07-01",
+    "end": "2026-09-30"
+  },
+  "weights": {
+    "xgboost": 0.5,
+    "hist_gradient_boosting": 0.5
+  },
+  "thresholds": {
+    "warning": 0.31575316190719604,
+    "danger": 0.7219645977020264
+  },
+  "threshold_validation_target_recall": {
+    "warning": 0.85,
+    "danger": 0.7
+  },
+  "positive_class": 1,
+  "target": "Observation 1–30 days before the first recorded HDD failure",
+  "python_module": "wd_model_artifacts",
+  "library_versions": {
+    "python": "3.10.11",
+    "joblib": "1.6.0",
+    "numpy": "2.2.6",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.7.2",
+    "xgboost": "3.2.0"
+  }
+}
