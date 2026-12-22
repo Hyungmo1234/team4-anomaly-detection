@@ -15,9 +15,10 @@ from dashboard import charts as C
 from dashboard import data as D
 from dashboard import disks as K
 from dashboard import live as L
+from dashboard import minutes as M
 from dashboard import style as S
 from dashboard.disk_map import GROUP_PREFIX, disk_map, disk_tiles, group_tiles, short_model
-from dashboard.view_ops import NO_BAR, failure_caption
+from dashboard.view_ops import NO_BAR, failure_caption, history_charts
 from dashboard.views_common import AppContext, shared_date, shared_selectbox
 
 MAP_KEY = "disk_map"
@@ -47,7 +48,11 @@ def render(ctx: AppContext) -> None:
     view = K.sort_states(K.filter_states(states, state, query), sort)
     shown_groups = _filter_groups(groups, state, query)
     layout = K.map_layout(view, fleet_n, shown_groups, grouped=grouped)
-    sparks = K.sparklines(ctx.tiered, layout.tiles["drive_key"], ref)
+    minutes = M.fleet_minutes(ctx) if M.is_live(ctx) else None
+    if minutes is not None:
+        sparks = M.sparklines(minutes, layout.tiles["drive_key"])
+    else:
+        sparks = K.sparklines(ctx.tiered, layout.tiles["drive_key"], ref)
     tiles = disk_tiles(layout.tiles, sparks) + group_tiles(layout.groups)
     if not tiles:
         st.info("조건에 맞는 디스크가 없습니다.")
@@ -58,12 +63,12 @@ def render(ctx: AppContext) -> None:
     st.plotly_chart(fig, key=MAP_KEY, on_select="rerun", selection_mode="points", config=NO_BAR, width="stretch")
     st.session_state["disk_map_keys"] = keys
     st.session_state["disk_map_curve"] = len(fig.data) - 1
-    _map_caption(fleet_n, grouped, layout)
+    _map_caption(fleet_n, grouped, layout, minute=minutes is not None)
 
     if selected.startswith(GROUP_PREFIX):
         _group_detail(selected, states, layout.groups)
     else:
-        _disk_detail(ctx, ref, states.set_index("drive_key").loc[selected])
+        _disk_detail(ctx, ref, states.set_index("drive_key").loc[selected], minutes)
 
 
 def _summary(counts: dict[str, int]) -> str:
@@ -112,8 +117,9 @@ def _point_key(point: dict) -> str | None:
     return None
 
 
-def _map_caption(fleet_n: int, grouped: bool, layout: K.MapLayout) -> None:
-    notes = ["타일을 누르면 아래 상세가 그 디스크로 바뀝니다. 선은 최근 14일 위험 점수(임계값 기준 높이)."]
+def _map_caption(fleet_n: int, grouped: bool, layout: K.MapLayout, minute: bool = False) -> None:
+    span = f"최근 {M.SPARK_MINUTES}분 1분 단위" if minute else f"최근 {K.SPARK_DAYS}일"
+    notes = [f"타일을 누르면 아래 상세가 그 디스크로 바뀝니다. 선은 {span} 위험 점수(임계값 기준 높이)."]
     if grouped:
         notes.append(f"모니터링 {fleet_n:,}대 중 정상 디스크는 모델별로 묶었습니다.")
     if layout.hidden:
@@ -121,7 +127,7 @@ def _map_caption(fleet_n: int, grouped: bool, layout: K.MapLayout) -> None:
     st.caption(" ".join(notes))
 
 
-def _disk_detail(ctx: AppContext, ref, row: pd.Series) -> None:
+def _disk_detail(ctx: AppContext, ref, row: pd.Series, minutes: pd.DataFrame | None = None) -> None:
     """11 선택 디스크 상세: 위험 점수 30일 추이 + 가동 상태·원인·권장 조치."""
     key = row.name
     color = STATE_PILL_COLORS[row["state"]]
@@ -129,13 +135,8 @@ def _disk_detail(ctx: AppContext, ref, row: pd.Series) -> None:
     st.markdown(S.badge(row["state"], color), unsafe_allow_html=True)
     failure_caption(ctx, key, ref)
     hist = D.drive_history(ctx.tiered, key, ref, 30)
-    d_l, d_r = st.columns(2)
-    with d_l:
-        st.plotly_chart(C.score_history(hist, row["tier1_thr"], row["tier2_thr"]), width="stretch", config=NO_BAR)
-    with d_r:
-        S.info_grid(_detail_items(ctx, ref, row))
-        with st.expander("SMART 5 · 187 · 197 · 198 추이"):
-            st.plotly_chart(C.smart_history(hist), width="stretch", config=NO_BAR)
+    history_charts(hist, row, minutes, key, smart_in_expander=True,
+                   right=lambda: S.info_grid(_detail_items(ctx, ref, row)))
     if ctx.meta.get("source") == "live":
         _readings_section(ctx, key, row["tier1_thr"], row["tier2_thr"])
 

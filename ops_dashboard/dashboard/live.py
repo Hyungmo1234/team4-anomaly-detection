@@ -84,6 +84,23 @@ def read_readings(path: Path, device_id: str, since: pd.Timestamp | None = None,
     return _readings_frame(df)
 
 
+def read_fleet_readings(path: Path, device_ids: list[str], since: pd.Timestamp,
+                        limit: int = 200_000) -> pd.DataFrame:
+    """여러 디스크의 15초 기록을 한 번에 (device_id 칸 포함). since(한국 시각) 뒤만."""
+    if not path.exists() or not device_ids:
+        return _readings_frame(pd.DataFrame())
+    marks = ", ".join("?" * len(device_ids))
+    sql = (f"SELECT * FROM (SELECT id, device_id, {', '.join(READING_COLS)} FROM readings "
+           f"WHERE device_id IN ({marks}) AND COALESCE(NULLIF(collected_at, ''), received_at) >= ? "
+           "ORDER BY id DESC LIMIT ?) ORDER BY id")
+    with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as conn:
+        try:
+            df = pd.read_sql_query(sql, conn, params=[*device_ids, _since_utc(since), limit])
+        except pd.errors.DatabaseError:
+            return _readings_frame(pd.DataFrame())
+    return _readings_frame(df)
+
+
 def to_frames(raw: pd.DataFrame, today: pd.Timestamp) -> tuple[pd.DataFrame, pd.DataFrame]:
     """DB 행 → (scores, fleet). scores는 data.REQUIRED_SCORE_COLS를 모두 갖는다."""
     if raw.empty:

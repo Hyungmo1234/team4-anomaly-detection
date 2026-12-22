@@ -17,17 +17,26 @@ BASE_LAYOUT = dict(
 )
 
 
-def daily_trend(counts: pd.DataFrame) -> go.Figure:
-    """일별 고위험/주의 경보 대수 누적 막대. 아래가 주의, 위가 고위험."""
+DAY_FMT = ("%m-%d", "%Y-%m-%d")            # (축 눈금, 마우스 올렸을 때)
+MINUTE_FMT = ("%H:%M", "%m-%d %H:%M")
+
+
+def _fmt(minute: bool) -> tuple[str, str]:
+    return MINUTE_FMT if minute else DAY_FMT
+
+
+def daily_trend(counts: pd.DataFrame, minute: bool = False) -> go.Figure:
+    """일별(minute=True면 1분별) 고위험/주의 경보 대수 누적 막대. 아래가 주의, 위가 고위험."""
+    tick, hover = _fmt(minute)
     fig = go.Figure()
     for tier in (TIER_WATCH, TIER_HIGH):
         sub = counts[counts["tier"] == tier]
         if sub.empty:
             continue
         fig.add_bar(x=sub["date"], y=sub["count"], name=TIER_LABEL[tier], marker_color=TIER_COLOR[tier],
-                    hovertemplate="%{x|%Y-%m-%d}<br>" + TIER_LABEL[tier] + " %{y:,}대<extra></extra>")
+                    hovertemplate="%{x|" + hover + "}<br>" + TIER_LABEL[tier] + " %{y:,}대<extra></extra>")
     fig.update_layout(barmode="stack", height=320, **BASE_LAYOUT)
-    fig.update_xaxes(tickformat="%m-%d")
+    fig.update_xaxes(tickformat=tick)
     fig.update_yaxes(title_text="대수", rangemode="tozero")
     return fig
 
@@ -51,13 +60,14 @@ def distribution(alerts: pd.DataFrame, by: str, top: int = 10) -> go.Figure:
     return fig
 
 
-def score_history(hist: pd.DataFrame, tier1: float, tier2: float) -> go.Figure:
-    """위험 점수 추이 + 1·2티어 임계선. 점 색은 그날 등급."""
+def score_history(hist: pd.DataFrame, tier1: float, tier2: float, minute: bool = False) -> go.Figure:
+    """위험 점수 추이 + 1·2티어 임계선. 점 색은 그날(그 분) 등급."""
+    tick, hover = _fmt(minute)
     fig = go.Figure()
     fig.add_scatter(x=hist["date"], y=hist["risk_score"], mode="lines+markers", name="위험 점수",
                     line=dict(color=NAVY, width=2),
                     marker=dict(color=[TIER_COLOR[t] for t in hist["tier"]], size=7),
-                    hovertemplate="%{x|%Y-%m-%d}<br>점수 %{y:.4f}<extra></extra>")
+                    hovertemplate="%{x|" + hover + "}<br>점수 %{y:.4f}<extra></extra>")
     fig.add_hline(y=tier2, line_dash="dash", line_color=HIGH, annotation_text=f"2티어 {tier2:.4f}",
                   annotation_position="top right", annotation_font_color=HIGH)
     fig.add_hline(y=tier1, line_dash="dash", line_color=WATCH, annotation_text=f"1티어 {tier1:.4f}",
@@ -66,19 +76,20 @@ def score_history(hist: pd.DataFrame, tier1: float, tier2: float) -> go.Figure:
     pad = max((1 - lo) * 0.08, 0.001)
     fig.update_layout(height=330, showlegend=False, **BASE_LAYOUT)
     fig.update_yaxes(range=[max(lo - pad, 0), 1 + pad * 0.3], tickformat=".3f" if tier1 > 0.9 else ".2f")
-    fig.update_xaxes(tickformat="%m-%d")
+    fig.update_xaxes(tickformat=tick)
     return fig
 
 
-def smart_history(hist: pd.DataFrame) -> go.Figure:
+def smart_history(hist: pd.DataFrame, minute: bool = False) -> go.Figure:
+    tick, hover = _fmt(minute)
     fig = make_subplots(rows=2, cols=2, subplot_titles=[SMART_LABELS[c] for c in SMART_COLS],
                         vertical_spacing=0.2, horizontal_spacing=0.1)
     for i, col in enumerate(SMART_COLS):
         fig.add_scatter(x=hist["date"], y=hist[col], mode="lines", line=dict(color=NAVY, width=2),
-                        hovertemplate="%{x|%Y-%m-%d}<br>%{y:,.0f}<extra></extra>", row=i // 2 + 1, col=i % 2 + 1)
+                        hovertemplate="%{x|" + hover + "}<br>%{y:,.0f}<extra></extra>", row=i // 2 + 1, col=i % 2 + 1)
     fig.update_layout(height=330, showlegend=False, **{**BASE_LAYOUT, "margin": dict(l=10, r=10, t=40, b=10)})
     fig.update_annotations(font_size=12)
-    fig.update_xaxes(tickformat="%m-%d")
+    fig.update_xaxes(tickformat=tick)
     fig.update_yaxes(rangemode="tozero")
     return fig
 

@@ -7,6 +7,7 @@ import streamlit as st
 
 from dashboard import charts as C
 from dashboard import data as D
+from dashboard import minutes as M
 from dashboard import style as S
 from dashboard.views_common import VIEW_DISKS, AppContext, go_to, shared_date, shared_selectbox
 
@@ -25,10 +26,11 @@ def render(ctx: AppContext) -> None:
 
     _kpis(ctx, ref, maker, min_streak, makers_in_view)
     alerts_view = D.alerts_on(ctx.tiered, ref, maker, tier_filter, min_streak)
-    _charts(ctx, ref, maker, tier_filter, min_streak, alerts_view)
+    minutes = M.fleet_minutes(ctx) if M.is_live(ctx) else None
+    _charts(ctx, ref, maker, tier_filter, min_streak, alerts_view, minutes)
     selected_key = _priority_table(ctx, ref, alerts_view)
     if selected_key is not None:
-        _drilldown(ctx, ref, selected_key)
+        _drilldown(ctx, ref, selected_key, minutes)
 
 
 def _kpis(ctx: AppContext, ref, maker: str, min_streak: int, makers_in_view: list[str]) -> None:
@@ -82,13 +84,19 @@ def _metrics_expander(ctx: AppContext, makers_in_view: list[str]) -> None:
         st.caption("오경보율·리드타임 카드는 디스크 수로 가중 평균한 값입니다. 값이 없는 제조사는 그 지표에서 제외합니다.")
 
 
-def _charts(ctx: AppContext, ref, maker: str, tier_filter: str, min_streak: int, alerts_view: pd.DataFrame) -> None:
-    """4 현황 차트."""
+def _charts(ctx: AppContext, ref, maker: str, tier_filter: str, min_streak: int, alerts_view: pd.DataFrame,
+            minutes: pd.DataFrame | None = None) -> None:
+    """4 현황 차트. 실시간 모드(minutes 있음)면 경보 추이를 1분 단위로."""
     c_left, c_right = st.columns(2)
     with c_left:
-        S.section("일별 경보 추이 (최근 30일)")
-        counts = D.daily_alert_counts(ctx.tiered, ref, 30, maker, tier_filter, min_streak)
-        st.plotly_chart(C.daily_trend(counts), width="stretch", config=NO_BAR)
+        if minutes is not None:
+            S.section("1분 단위 경보 추이 (최근 1시간)")
+            counts = M.alert_counts(minutes, maker, tier_filter)
+            st.plotly_chart(C.daily_trend(counts, minute=True), width="stretch", config=NO_BAR)
+        else:
+            S.section("일별 경보 추이 (최근 30일)")
+            counts = D.daily_alert_counts(ctx.tiered, ref, 30, maker, tier_filter, min_streak)
+            st.plotly_chart(C.daily_trend(counts), width="stretch", config=NO_BAR)
     with c_right:
         by, title = ("manufacturer", "제조사별 경보 분포") if maker == D.ALL else ("model", "모델별 경보 분포 (상위 10)")
         S.section(f"{title} · {ref:%Y-%m-%d}")
@@ -129,18 +137,41 @@ def _priority_table(ctx: AppContext, ref, alerts_view: pd.DataFrame) -> str | No
     return shown.index[pos]
 
 
-def _drilldown(ctx: AppContext, ref, selected_key: str) -> None:
-    """6 상세 드릴다운."""
+def _drilldown(ctx: AppContext, ref, selected_key: str, minutes: pd.DataFrame | None = None) -> None:
+    """6 상세 드릴다운. 실시간 모드면 추이를 1분 단위로."""
     hist = D.drive_history(ctx.tiered, selected_key, ref, 30)
     row = hist.iloc[-1]
     S.section(f"상세 · {row['manufacturer']} · {row['serial_number']} · {row['model']} · "
               f"현재 {D.TIER_LABEL[int(row['tier'])]}")
     failure_caption(ctx, selected_key, ref)
+    history_charts(hist, row, minutes, selected_key)
+
+
+def history_charts(hist: pd.DataFrame, row: pd.Series, minutes: pd.DataFrame | None, key: str,
+                   smart_in_expander: bool = False, right=None) -> None:
+    """위험 점수 추이(왼쪽) + SMART 추이(오른쪽). minutes가 있으면 1분 단위(최근 1시간)."""
+    minute = minutes is not None
+    if minute:
+        hist = M.drive_minutes(minutes, key)
     d_l, d_r = st.columns(2)
     with d_l:
-        st.plotly_chart(C.score_history(hist, row["tier1_thr"], row["tier2_thr"]), width="stretch", config=NO_BAR)
+        if hist.empty:
+            st.info("최근 1시간 동안 받은 보고가 없습니다.")
+        else:
+            st.plotly_chart(C.score_history(hist, row["tier1_thr"], row["tier2_thr"], minute=minute),
+                            width="stretch", config=NO_BAR)
+        if minute:
+            st.caption("1분 단위 (그 분의 마지막 보고) · 최근 1시간")
     with d_r:
-        st.plotly_chart(C.smart_history(hist), width="stretch", config=NO_BAR)
+        if right is not None:
+            right()
+        if hist.empty:
+            return
+        if smart_in_expander:
+            with st.expander("SMART 5 · 187 · 197 · 198 추이"):
+                st.plotly_chart(C.smart_history(hist, minute=minute), width="stretch", config=NO_BAR)
+        else:
+            st.plotly_chart(C.smart_history(hist, minute=minute), width="stretch", config=NO_BAR)
 
 
 def failure_caption(ctx: AppContext, drive_key: str, ref) -> None:
