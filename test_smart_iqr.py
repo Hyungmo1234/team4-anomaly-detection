@@ -44,13 +44,42 @@ class SmartIQRTests(unittest.TestCase):
         self.assertEqual(result["표시"].tolist(), ["범위 내", "재할당 섹터 수 이탈", "판단 보류"])
         self.assertEqual(detail["이탈량"].tolist(), [1])
 
+    def test_all_days_and_previous_quarter(self):
+        data = pd.concat([
+            self.data.assign(date=date, smart_5_raw=value, failure=failure)
+            for date, value, failure in [
+                ("2026-03-31", 900, 0), ("2026-04-01", 0, 0),
+                ("2026-05-01", 8, 0), ("2026-06-01", 100, 1),
+                ("2026-06-30", 500, 0), ("2026-07-01", 600, 0)]
+        ])
+        model = SmartIQR("Demo").fit(data, as_of="2026-07-01")
+        self.assertEqual(model.bounds.iloc[0][["N","Q1","Q3","high"]].tolist(),
+                         [100, 0, 8, 20])
+        with TemporaryDirectory() as tmp:
+            ref, test = Path(tmp)/"ref.csv", Path(tmp)/"day.csv"
+            data.to_csv(ref, index=False)
+            self.data.assign(date="2026-07-01").to_csv(test, index=False)
+            from unittest.mock import patch
+            with patch("SMART_deviation.CHUNK", 71):
+                bounds, _, end = collect([ref], [test])
+            pd.testing.assert_frame_equal(bounds, model.bounds)
+            self.assertEqual(str(end.date()), model.end)
+
+    def test_repeated_days_do_not_inflate_device_count(self):
+        data = pd.concat([self.data.iloc[:60], self.data.iloc[:60].assign(date="2026-05-01")])
+        model = SmartIQR("Demo").fit(data)
+        self.assertEqual(model.bounds.N.tolist(), [60])
+        self.assertEqual(model.predict(data.iloc[:1])[0]["표시"].iloc[0], "판단 보류")
+        with self.assertRaises(ValueError):
+            model.fit(data, as_of="2026-10-01")
+
     def test_csv_and_round_trip(self):
         with TemporaryDirectory() as tmp:
             ref, test, saved = [Path(tmp) / f for f in ["ref.csv", "day.csv", "model.json"]]
             self.data.to_csv(ref, index=False)
             self.data.assign(date="2026-07-01").to_csv(test, index=False)
-            sample, day, end = collect([ref], [test])
-            self.assertEqual(len(sample), 100)
+            bounds, day, end = collect([ref], [test])
+            self.assertEqual(bounds.N.tolist(), [100])
             self.assertGreater(day.date.min(), end)
             SmartIQR("Demo").fit(self.data).save(saved)
             self.assertTrue(SmartIQR.load(saved).predict(day)[1].empty)

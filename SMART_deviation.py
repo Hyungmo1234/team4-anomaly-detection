@@ -31,6 +31,19 @@ def stream(paths):
             yield b.reindex(columns=['date',*KEY,'failure',*METRICS])
 
 def collect(ref, test, day_override=None):
+    current=[]; day=pd.Timestamp(day_override) if day_override else pd.Timestamp.min
+    for b in stream(test):
+        if not day_override and b.date.max()>day:
+            day=b.date.max();current=[]
+        if b.date.min()<=day<=b.date.max():current.append(b.loc[b.date.eq(day)].copy())
+    if not current:
+        raise ValueError('판정일 자료 없음')
+    d = pd.concat(current, ignore_index=True)
+    if d.empty or d.duplicated(KEY).any():
+        raise ValueError('판정일 누락 또는 같은 모델·시리얼 중복')
+    quarter = day.to_period("Q") - 1
+    start = quarter.start_time
+    stop = (quarter + 1).start_time
     # 첫 패스에서 첫 고장일을 찾고, 같은 장비의 첫 고장 당일과 이후를 기준 계산에서 제외
     problems=[]; end=pd.Timestamp.min
     for file in ref:
@@ -41,37 +54,24 @@ def collect(ref, test, day_override=None):
             b=b.rename(columns=mp)
             if 'model' not in b:b['model']='단일그룹'
             b['date']=pd.to_datetime(b.date).dt.normalize()
+            b=b.loc[b.date.ge(start) & b.date.lt(stop)]
+            if b.empty:continue
             end=max(end,b.date.max())
 
             if 'failure' in b:
-                e=b.loc[b.failure.eq(1),KEY+['date']]
+                e=b.loc[pd.to_numeric(b.failure,errors="raise").eq(1),KEY+['date']]
                 if len(e):problems.append(e)
-    if end==pd.Timestamp.min:raise ValueError('기준 파일 없음')
+    if end==pd.Timestamp.min:raise ValueError('직전 분기 기준 자료가 없습니다.')
     first=pd.concat(problems).groupby(KEY).date.min() if problems else None
-    sample=None; rng=np.random.default_rng(42)
-    for b in stream(ref):
-        if first is not None:
-            event=first.reindex(pd.MultiIndex.from_frame(b[KEY])).to_numpy()
-            b=b.loc[pd.isna(event)|(b.date.to_numpy()<event)]
-        if b.empty:continue
-        # 장비마다 무작위 하루를 동일 확률로 선택해 IQR 참조에 사용
-        b=b.copy()
-        b['_u']=rng.random(len(b))
-        g=b.groupby(KEY,sort=False)
-        part=b.loc[g['_u'].idxmax()].set_index(KEY)[METRICS+['_u']]
-
-        sample=part if sample is None else pd.concat([sample,part]).sort_values('_u').groupby(level=[0,1],sort=False).tail(1)
-    if sample is None:raise ValueError('기준 기간의 유효한 장비 없음')
-    current=[]; day=pd.Timestamp(day_override) if day_override else pd.Timestamp.min
-    for b in stream(test):
-        if not day_override and b.date.max()>day:
-            day=b.date.max();current=[]
-        if b.date.min()<=day<=b.date.max():current.append(b.loc[b.date.eq(day)].copy())
-    if not current or day<=end:raise ValueError('기준 기간 이후의 관측일을 지정하세요')
-    d=pd.concat(current,ignore_index=True)
-    if d.empty or d.duplicated(KEY).any():raise ValueError('판정일 누락 또는 같은 모델·시리얼 중복')
-    return sample,d,end
-
+    def eligible():
+        for batch in stream(ref):
+            batch = batch.loc[batch.date.ge(start) & batch.date.lt(stop)]
+            if first is not None:
+                event = first.reindex(pd.MultiIndex.from_frame(batch[KEY])).to_numpy()
+                batch = batch.loc[pd.isna(event) | (batch.date.to_numpy() < event)]
+            if not batch.empty:
+                yield batch
+    return _bounds(eligible()), d, end
 
 
 def main():
@@ -82,9 +82,9 @@ def main():
     parser.add_argument('--day', help='YYYY-MM-DD (default: latest observation)')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
-    sample, day, end = collect(args.ref, args.test, args.day)
+    bounds, day, end = collect(args.ref, args.test, args.day)
     detector = SmartIQR(args.brand)
-    detector.bounds = _bounds(sample)
+    detector.bounds = bounds
     detector.end = str(end.date())
     status, detail = detector.predict(day)
     args.out.mkdir(parents=True, exist_ok=True)

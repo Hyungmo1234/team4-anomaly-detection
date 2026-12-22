@@ -6,16 +6,29 @@ METRICS=[f'smart_{i}_raw' for i in [5,187,188,196,197,198]]
 MIN_N=100  # 모델·컬럼별 최소 관측 장비 수
 
 
-def _bounds(sample):
-    rows=[]
-    for model,g in sample.groupby(level=0):
-        for c in METRICS:
-            v=g[c].dropna()
-            if v.empty:continue
-            q1,q3=v.quantile([.25,.75])
-            w=q3-q1
-            rows.append([model,c,len(v),q1,q3,w,q1-1.5*w,q3+1.5*w])
-    return pd.DataFrame(rows,columns=['model','metric','N','Q1','Q3','IQR','low','high'])
+def _bounds(frames):
+    """Pool daily values across chunks, counting distinct drives separately."""
+    values, devices = {}, {}
+    for frame in frames:
+        for model, group in frame.groupby("model", sort=False):
+            for metric in METRICS:
+                observed = group[metric].notna()
+                if not observed.any():
+                    continue
+                key = model, metric
+                values.setdefault(key, []).append(
+                    group.loc[observed, metric].to_numpy(dtype=float, copy=True)
+                )
+                devices.setdefault(key, set()).update(group.loc[observed, "serial_number"].unique())
+    rows = []
+    for model, metric in sorted(values):
+        key = model, metric
+        data = np.concatenate(values[key])
+        q1, q3 = np.quantile(data, [0.25, 0.75], overwrite_input=True)
+        width = q3 - q1
+        rows.append([model, metric, len(devices[key]), q1, q3, width,
+                     q1 - 1.5 * width, q3 + 1.5 * width])
+    return pd.DataFrame(rows, columns=["model","metric","N","Q1","Q3","IQR","low","high"])
 
 NAMES={5:'재할당 섹터 수',187:'복구 불가 오류 보고',188:'명령 시간 초과',
        196:'재할당 이벤트 수',197:'불량 의심 섹터 수',198:'오프라인 복구 불가 섹터 수'}
@@ -74,19 +87,22 @@ class SmartIQR:
             d[c]=v.where(np.isfinite(v)&(v>=0))
         return d
 
-    def fit(self,reference):
+    def fit(self,reference, *, as_of=None):
         d=self.prepare(reference)
-        self.end=str(d.date.max().date())
-        keys=['model','serial_number']
+        quarter = (pd.Timestamp(as_of).to_period("Q") - 1 if as_of is not None
+                   else d.date.max().to_period("Q"))
+        d = d.loc[d.date.dt.to_period("Q").eq(quarter)].copy()
+        if d.empty:
+            raise ValueError("직전 분기 기준 자료가 없습니다.")
+        end = str(d.date.max().date())
         if 'failure' in d:
             f=pd.to_numeric(d.failure,errors='raise')
             if not f.dropna().isin([0,1]).all():raise ValueError('failure는 0 또는 1')
             first=d.date.where(f.eq(1)).groupby([d.model,d.serial_number]).transform('min')
             d=d.loc[first.isna()|d.date.lt(first)].copy()
         if d.empty:raise ValueError('유효 기준 자료 없음')
-        d['_u']=np.random.default_rng(42).random(len(d))
-        sample=d.loc[d.groupby(keys)['_u'].idxmax()].set_index(keys)
-        self.bounds=_bounds(sample)
+        self.bounds = _bounds([d])
+        self.end = end
         return self
 
     def predict(self,data):
