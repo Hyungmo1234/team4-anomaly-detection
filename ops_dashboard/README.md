@@ -18,6 +18,14 @@ Streamlit Community Cloud 배포 진입점은 저장소 루트 `app.py`이며, �
 머리글 아래에 상태 한 줄을 보여 줍니다(`-- --live`로 띄우면 화면에도 반영). 프로세스당 하나, 락 파일로 여러 프로세스 중복 방지.
 Streamlit Cloud, smartctl 없음, 쓰기 불가, `OPS_AUTOCOLLECT=0` 이면 조용히 꺼지고 표시도 없습니다 (`dashboard/autocollect.py`).
 
+**원격 수집 서버 (Render) 연결**: Streamlit Community Cloud에서는 환경 변수·Secrets에 `COLLECTOR_URL`이 없어도
+코드의 기본 주소 `https://team4-smart-collector.onrender.com`(`dashboard/live.py`의 `DEFAULT_COLLECTOR_URL`)로 연결하므로
+Streamlit Secrets 설정은 필요 없습니다. 주소 우선순위는 환경 변수 `COLLECTOR_URL` → Secrets `COLLECTOR_URL` → (Cloud일 때만) 기본 주소입니다.
+원격 연결을 끄려면 `COLLECTOR_URL=off`로 둡니다. 로컬 실행은 예전처럼 `COLLECTOR_URL`을 줬을 때만 원격 서버를 읽습니다.
+수집 서버가 받는 보고가 아직 없으면 화면은 시연 데이터로 보여 주고, 30초마다 다시 확인합니다.
+무료 플랜 수집 서버가 잠들어 있으면 첫 조회가 5초 뒤 실패해 시연 데이터로 뜨고, 서버가 깨어난 뒤(약 50초) 다음 재시도(실패 후 60초)부터
+새로고침 없이 실시간 데이터로 바뀝니다.
+
 ## 실행
 
 저장소 루트에서:

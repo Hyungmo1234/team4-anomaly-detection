@@ -117,3 +117,71 @@ def test_failure_keeps_last_good_and_backs_off(server):
     hits = server["hits"]
     L.remote_frames(server["url"], TODAY)          # 재시도 대기 중이라 다시 부르지 않는다
     assert server["hits"] == hits
+
+
+# ---------------------------------------------------------------- Streamlit Cloud 기본 주소 (Secrets 없이 Render 연결)
+
+def _cloud(monkeypatch, on: bool):
+    from dashboard import autocollect as AC
+
+    monkeypatch.setattr(AC, "on_streamlit_cloud", lambda *a, **k: on)
+
+
+def _no_secrets(monkeypatch):
+    import sys
+    import types
+
+    monkeypatch.setitem(sys.modules, "streamlit", types.SimpleNamespace(secrets={}))
+
+
+def test_cloud_default_url_without_env_or_secrets(monkeypatch):
+    _no_secrets(monkeypatch)
+    _cloud(monkeypatch, True)
+    assert L.collector_url({}) == L.DEFAULT_COLLECTOR_URL == "https://team4-smart-collector.onrender.com"
+
+
+def test_local_without_setting_stays_off(monkeypatch):
+    _no_secrets(monkeypatch)
+    _cloud(monkeypatch, False)
+    assert L.collector_url({}) == ""
+
+
+def test_cloud_default_can_be_turned_off(monkeypatch):
+    _no_secrets(monkeypatch)
+    _cloud(monkeypatch, True)
+    for value in ("off", "OFF", " 0 ", "false"):
+        assert L.collector_url({"COLLECTOR_URL": value}) == ""
+
+
+def test_env_and_secrets_keep_priority_on_cloud(monkeypatch):
+    import sys
+    import types
+
+    _cloud(monkeypatch, True)
+    _no_secrets(monkeypatch)
+    assert L.collector_url({"COLLECTOR_URL": "https://env.example/"}) == "https://env.example"
+    monkeypatch.setitem(sys.modules, "streamlit", types.SimpleNamespace(secrets={"COLLECTOR_URL": "https://sec.example/"}))
+    assert L.collector_url({}) == "https://sec.example"
+    assert L.collector_url({"COLLECTOR_URL": "off"}) == ""   # 환경 변수 off는 secrets보다 우선
+
+
+def test_cloud_detection_uses_autocollect(monkeypatch):
+    """실제 클라우드 판별(HOSTNAME=streamlit)로도 기본 주소가 잡힌다."""
+    _no_secrets(monkeypatch)
+    monkeypatch.setenv("HOSTNAME", "streamlit")
+    assert L.collector_url({}) == L.DEFAULT_COLLECTOR_URL
+    monkeypatch.setenv("HOSTNAME", "my-pc")
+    assert L.collector_url({}) == ""
+
+
+def test_cold_start_recovers_on_later_refresh(server, monkeypatch):
+    """무료 플랜 콜드스타트: 첫 조회는 실패(시연 데이터), 60초 재시도 대기 뒤 서버가 깨어 있으면 다시 받아 온다."""
+    server["status"] = 503          # 잠든 서버처럼 실패
+    assert L.remote_scores(server["url"], now=1000.0) is None
+    server["status"] = 200          # 서버가 깨어남
+    hits = server["hits"]
+    assert L.remote_scores(server["url"], now=1030.0) is None   # 대기 중: 부르지 않고 바로 돌아온다 (화면을 막지 않음)
+    assert server["hits"] == hits
+    got = L.remote_scores(server["url"], now=1000.0 + L.REMOTE_RETRY_SECONDS)
+    assert got is not None and len(got) == 1
+    assert L.REMOTE_RETRY_SECONDS <= 60.0

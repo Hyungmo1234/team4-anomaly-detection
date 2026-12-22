@@ -122,6 +122,8 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+Render 수집 서버(`https://team4-smart-collector.onrender.com`)는 Cloud 대시보드가 기본 주소로 읽으므로 Streamlit Secrets에 `COLLECTOR_URL`을 넣지 않아도 된다. 끄려면 `COLLECTOR_URL=off` (`ops_dashboard/README.md` 참고).
+
 수집 서버만 따로 쓸 때는 `pip install -r requirements-collector.txt` 입니다. Cloud용 `requirements.txt`에는 넣지 않습니다.
 
 처음 화면은 Backblaze 샘플 10만 행이다. 전체를 보려면 사이드바 최대 행 수를 0으로 두고 불러오기를 누른다. shap은 `pip install -r requirements-optional.txt`. 테스트는 `pip install -r requirements-dev.txt` 뒤에 `pytest`.

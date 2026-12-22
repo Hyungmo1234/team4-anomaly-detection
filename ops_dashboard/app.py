@@ -5,7 +5,7 @@
 화면 2개: OPS-01 관제 화면(기본), OPS-02 전체 디스크 현황(?view=disks, '모니터링 디스크' 카드 아래 버튼).
 배포(Streamlit Community Cloud): 저장소 루트 app.py가 이 파일을 실행한다.
 로컬 PC에 smartctl과 수집 엔진이 있으면 떠 있는 동안 SMART를 자동 수집한다 (dashboard/autocollect.py, 클라우드에서는 꺼짐).
-원격 수집 서버: COLLECTOR_URL(환경 변수 또는 Streamlit secrets)이 있으면 그 서버의 /scores 를 읽어 실시간으로 보여 주고,
+원격 수집 서버: COLLECTOR_URL(환경 변수 또는 Streamlit secrets, Cloud에서는 없으면 Render 기본 주소)이 있으면 그 서버의 /scores 를 읽어 실시간으로 보여 주고,
 서버가 응답하지 않거나 아직 보고가 없으면 파일(시연) 데이터로 보여 준다 (dashboard/live.py).
 """
 
