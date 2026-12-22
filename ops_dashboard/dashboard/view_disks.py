@@ -150,7 +150,12 @@ def _readings_section(ctx: AppContext, key: str, tier1: float, tier2: float) -> 
                                   label_visibility="collapsed") or "1시간"
     span = READING_WINDOWS[window]
     since = None if span is None else pd.Timestamp.now(tz=L.KST).tz_localize(None) - span
-    df = L.read_readings(L.db_path(), str(ids.iloc[-1]), since)
+    device_id = str(ids.iloc[-1])
+    if ctx.meta.get("remote"):   # 원격 수집 서버(COLLECTOR_URL): 15초 × 기간만큼 받아 온다
+        limit = L.REMOTE_READINGS_MAX if span is None else int(span / pd.Timedelta(seconds=15)) + 60
+        df = L.fetch_remote_readings(ctx.meta["db"], device_id, since, min(limit, L.REMOTE_READINGS_MAX))
+    else:
+        df = L.read_readings(L.db_path(), device_id, since)
     if df.empty:
         st.caption("이 기간에 받은 보고가 없습니다.")
         return

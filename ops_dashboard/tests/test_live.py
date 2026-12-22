@@ -100,3 +100,42 @@ def test_read_readings_since_and_missing_table(tmp_path):
     assert all_rows["time"].iloc[0] == pd.Timestamp("2026-12-22 09:00:00")   # 한국 시각
     recent = L.read_readings(db, "D", since=pd.Timestamp("2026-12-22 09:00:10"))
     assert len(recent) == 2
+
+
+def test_remote_readings_via_collector_endpoint(tmp_path, monkeypatch):
+    """원격 모드: 수집 서버 /readings 응답을 같은 형식으로 바꾸고, 실패하면 빈 표."""
+    import io
+    import json as _json
+
+    from dashboard import live as L
+
+    rows = [{"id": i, "received_at": f"2026-12-22T00:00:{i * 15:02d}Z", "day": "2026-12-22", "risk_score": i / 10,
+             "tier1": 0.3, "tier2": 0.6, "level": "정상", "reason": "", "temperature": 40, "smart_5_raw": 0,
+             "smart_187_raw": 0, "smart_197_raw": 0, "smart_198_raw": 0} for i in range(3)]
+    seen = {}
+
+    def fake_open(req, timeout):
+        seen["url"] = req.full_url
+        return io.BytesIO(_json.dumps({"readings": rows}).encode())
+
+    monkeypatch.setattr(L.urllib.request, "urlopen", lambda req, timeout: _Ctx(fake_open(req, timeout)))
+    df = L.fetch_remote_readings("https://c.example", "PC|S 1", since=pd.Timestamp("2026-12-22 09:00:10"), limit=10)
+    assert seen["url"] == "https://c.example/readings/PC%7CS%201?limit=10"
+    assert list(df["risk_score"]) == [0.1, 0.2] and df["time"].iloc[0] == pd.Timestamp("2026-12-22 09:00:15")
+
+    def boom(req, timeout):
+        raise OSError("down")
+
+    monkeypatch.setattr(L.urllib.request, "urlopen", boom)
+    assert L.fetch_remote_readings("https://c.example", "PC|S").empty
+
+
+class _Ctx:
+    def __init__(self, f):
+        self.f = f
+
+    def __enter__(self):
+        return self.f
+
+    def __exit__(self, *a):
+        return False

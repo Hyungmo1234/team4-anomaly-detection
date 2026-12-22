@@ -50,24 +50,35 @@ READING_COLS = ("received_at", "day", "risk_score", "tier1", "tier2", "level", "
                 "smart_5_raw", "smart_187_raw", "smart_197_raw", "smart_198_raw")
 
 
+def _readings_frame(df: pd.DataFrame) -> pd.DataFrame:
+    """15초 기록 행 → 화면용 (time = 한국 시각, 받은 순서)."""
+    if df.empty:
+        return pd.DataFrame(columns=[*READING_COLS, "time"])
+    df = df.copy()
+    df["time"] = pd.to_datetime(df["received_at"], utc=True, errors="coerce").dt.tz_convert(KST).dt.tz_localize(None)
+    return df[df["time"].notna()].drop(columns="id", errors="ignore").reset_index(drop=True)
+
+
+def _since_utc(since: pd.Timestamp) -> str:
+    return since.tz_localize(KST).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def read_readings(path: Path, device_id: str, since: pd.Timestamp | None = None, limit: int = 20_000) -> pd.DataFrame:
     """한 디스크의 15초 기록 (오래된 것부터). since(한국 시각)가 있으면 그 뒤만. 표가 없으면 빈 표."""
-    empty = pd.DataFrame(columns=[*READING_COLS, "time"])
     if not path.exists():
-        return empty
+        return _readings_frame(pd.DataFrame())
     sql = f"SELECT id, {', '.join(READING_COLS)} FROM readings WHERE device_id = ?"
     args: list = [device_id]
     if since is not None:
         sql += " AND received_at >= ?"
-        args.append(since.tz_localize(KST).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ"))
+        args.append(_since_utc(since))
     sql = f"SELECT * FROM ({sql} ORDER BY id DESC LIMIT ?) ORDER BY id"   # 받은 순서 (같은 초 안에서도)
     with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as conn:
         try:
             df = pd.read_sql_query(sql, conn, params=[*args, limit])
         except pd.errors.DatabaseError:   # 예전 수집 서버라 readings 표가 없음
-            return empty
-    df["time"] = pd.to_datetime(df["received_at"], utc=True, errors="coerce").dt.tz_convert(KST).dt.tz_localize(None)
-    return df[df["time"].notna()].drop(columns="id").reset_index(drop=True)
+            return _readings_frame(pd.DataFrame())
+    return _readings_frame(df)
 
 
 def to_frames(raw: pd.DataFrame, today: pd.Timestamp) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -214,3 +225,26 @@ def remote_frames(url: str, today: pd.Timestamp) -> tuple[pd.DataFrame, pd.DataF
         return scores, fleet, live_config(scores, today), meta
     except Exception:
         return None
+
+
+REMOTE_READINGS_MAX = 20_000
+
+
+def fetch_remote_readings(url: str, device_id: str, since: pd.Timestamp | None = None,
+                          limit: int = REMOTE_READINGS_MAX, timeout: float = REMOTE_TIMEOUT) -> pd.DataFrame:
+    """원격 수집 서버의 GET /readings/{device_id}. 실패하거나 예전 서버(엔드포인트 없음)면 빈 표."""
+    from urllib.parse import quote
+
+    try:
+        req = urllib.request.Request(f"{url.rstrip('/')}/readings/{quote(device_id, safe='')}?limit={int(limit)}",
+                                     headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            rows = json.loads(resp.read().decode("utf-8")).get("readings") or []
+    except Exception:
+        return _readings_frame(pd.DataFrame())
+    df = pd.DataFrame(rows)
+    if df.empty or "received_at" not in df.columns:
+        return _readings_frame(pd.DataFrame())
+    if since is not None:
+        df = df[df["received_at"].astype(str) >= _since_utc(since)]
+    return _readings_frame(df.sort_values("id") if "id" in df.columns else df)
