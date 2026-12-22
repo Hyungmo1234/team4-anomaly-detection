@@ -209,3 +209,37 @@
 - 실행 노트북: `experiments/hyohyun_full_data/WD_Ensemble_IsolationForest_FullData_executed.ipynb`
 - `results/wd_ensemble/`: `q2_val_summary.csv`, `q3_model_comparison.csv`, `q3_fixed_threshold_metrics.csv`, `q3_oracle_metrics.csv`, `feature_importance_xgb.csv`, `dataset_stats_wd.json`, `confusion_matrix_2tier_wd_ensemble.png`, `baseline_vs_ensemble_wd.png`
 - 마지막 셀에서 임시 `X64_wd_train.mmap`(12.15 GB)는 삭제됐으나, `X_all_wd.mmap`(8.04 GB)는 Windows 파일 잠금(WinError 32)으로 삭제되지 않고 `C:UsersLT-013	eam4-dataWestern_Digital_mmap_cache`에 남아 있음(수동 정리 보류).
+
+
+## 7. HGST 최종 모델 `HistGB(A:IF피처)` 저장 — 재학습·joblib 저장·재로드 검증 (실행 커밋 `9de4f40`)
+- **배경**: 4절 원본 실행(코드 `a782230`, 결과 `9cc8174`)은 모델 파일을 저장하지 않았다. 같은 설계로 IsolationForest + HistGB 만 다시 학습해 2단계 최종 모델을 저장했다.
+- **코드 커밋**: `9de4f40` (`save_hgst_histgb_if.py` 학습·저장, `verify_hgst_histgb_if.py` 새 프로세스 재로드 검증). 첫 커밋 `eab9db4` 는 출력문에 남아 있던 `RESULT_DIR` 때문에 시작 직후 `NameError` 로 멈췄고(학습 전, 저장 파일 없음), 출력문만 고쳐 `9de4f40` 으로 다시 커밋했다.
+- **원본과 같은 점**: 데이터 6개 파일, 1단계 2025 Q2~2026 Q1 학습 → 2026 Q2 임계값 고정, 2단계 2025 Q2~2026 Q2 재학습 → 2026 Q3 평가, 피처 44개, `RANDOM_STATE=42`, 결측 대체 중앙값(2025 Q2~2026 Q1), IF(정상 50만 행, 100 trees, max_samples 256), HistGB(max_iter 300, max_depth 6, lr 0.05, class_weight balanced).
+- **원본과 다른 점**: XGBoost·LR·앙상블은 학습하지 않음(HistGB 점수에 쓰이지 않음). 1단계 IF·HistGB 도 참고용으로 함께 저장.
+- **실행 환경·시각**: 형모 님 PC (LT013, Windows, RAM 15.3 GB, Python 3.11.6, scikit-learn 1.9.1, numpy 2.1.3, pandas 3.1.0, joblib 1.6.0, scipy 1.17.1)
+  - 학습·저장: 2026-12-22 10:55:54 ~ 11:09:35 KST (821.4초 ≈ 13분 41초)
+  - 재로드 검증: 2026-12-22 11:11:31 ~ 11:13:56 KST (144.9초)
+  - 실행 로그: PC `C:\Users\LT-013\hgst_histgb_save_run\` (저장소 밖)
+
+### 7-1. 저장 파일 (`experiments/hyohyun_full_data/models/`)
+| 파일 | 크기 | 내용 |
+|---|---:|---|
+| `hgst_histgb_if.joblib` | 1,165,186 B | 2단계 IF·HistGB, 참고용 1단계 IF·HistGB, 중앙값 17개, 피처 순서 44개, Q2 임계값 (scaler 없음) |
+| `hgst_histgb_if.json` | 16,147 B | 피처 목록·7일/14일 피처 생성 방법, 임계값(전체 자릿수), 학습·평가 기간, 지표, 라이브러리 버전, 코드 커밋, joblib SHA-256 |
+| `hgst_histgb_if_run_metrics.csv` | 2,428 B | 학습 실행의 Q2 검증·Q3 고정 임계값·Q3 oracle 지표 |
+| `hgst_histgb_if_verify.json` | 5,899 B | 재로드 검증 결과와 원본 비교 |
+| `hgst_histgb_if_q3_scores.npz` | 14,229,558 B | 재로드 검증 때 저장 모델로 낸 Q3 행별 점수·라벨·드라이브·날짜 |
+
+- joblib SHA-256: `167a87afba605babc70d6233e1a487d0a850d5cc8ab2bdc3052b998e289dfb85`
+- 임계값(1단계 2026 Q2 고정, 전체 자릿수): 고위험(Q2 목표 70%) `0.940304160118103`, 주의 이상(Q2 목표 80%) `0.8974145650863647`
+
+### 7-2. 저장 모델 재로드 → 2026 Q3 결과와 원본 비교 (Q3 25,387대 = 고장 159대 + 정상 25,228대)
+| 구분 | 출처 | 임계값 | TP | FN | FP | TN | Drive Recall | Drive Precision | FA/1k | 리드타임 평균/중앙 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 고위험 | 원본 `a782230` | 0.94030 | 131 | 28 | 706 | 24,522 | 82.39% | 15.65% | 6.36 | 19.0 / 21.0일 |
+| 고위험 | 저장 모델 재로드 | 0.940304160118103 | 131 | 28 | 706 | 24,522 | 82.39% | 15.65% | 6.36 | 19.0 / 21.0일 |
+| 주의 이상 | 원본 `a782230` | 0.89741 | 143 | 16 | 1,007 | 24,221 | 89.94% | 12.43% | 11.99 | 20.6 / 22.0일 |
+| 주의 이상 | 저장 모델 재로드 | 0.8974145650863647 | 143 | 16 | 1,007 | 24,221 | 89.94% | 12.43% | 11.99 | 20.6 / 22.0일 |
+
+- Q3 PR-AUC 0.0934, ROC-AUC 0.9445 — 원본과 같음. 저장된 중앙값 17개도 다시 계산한 값과 모두 같음(17/17).
+- **결론: 차이 없음.** 혼동행렬·지표가 원본과 모두 일치한다.

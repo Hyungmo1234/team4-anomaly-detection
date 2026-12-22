@@ -1,0 +1,281 @@
+{
+  "model_file": "hgst_histgb_if.joblib",
+  "model_sha256": "167a87afba605babc70d6233e1a487d0a850d5cc8ab2bdc3052b998e289dfb85",
+  "code_commit": "9de4f40476568f8d4de5880ebe9504ae6ec2a2f5",
+  "trained_code_commit": "9de4f40476568f8d4de5880ebe9504ae6ec2a2f5",
+  "thresholds": {
+    "high_risk": 0.940304160118103,
+    "caution": 0.8974145650863647
+  },
+  "q3": {
+    "pr_auc": 0.09342911745048907,
+    "roc_auc": 0.944529502170138,
+    "high_risk": {
+      "thr": 0.9403,
+      "Drive_Recall": 0.8239,
+      "Drive_Precision": 0.1565,
+      "Row_Recall": 0.4552,
+      "Row_Precision": 0.0739,
+      "TP_d": 131,
+      "FN_d": 28,
+      "FP_d": 706,
+      "TN_d": 24522,
+      "FA_1k": 6.36,
+      "Lead_Mean": 19.0,
+      "Lead_Med": 21.0,
+      "TP_r": 1174,
+      "FN_r": 1405,
+      "FP_r": 14704,
+      "TN_r": 2294575
+    },
+    "caution": {
+      "thr": 0.89741,
+      "Drive_Recall": 0.8994,
+      "Drive_Precision": 0.1243,
+      "Row_Recall": 0.587,
+      "Row_Precision": 0.0518,
+      "TP_d": 143,
+      "FN_d": 16,
+      "FP_d": 1007,
+      "TN_d": 24221,
+      "FA_1k": 11.99,
+      "Lead_Mean": 20.6,
+      "Lead_Med": 22.0,
+      "TP_r": 1514,
+      "FN_r": 1065,
+      "FP_r": 27725,
+      "TN_r": 2281554
+    },
+    "drives": 25387,
+    "fail_drives": 159,
+    "normal_drives": 25228
+  },
+  "original": {
+    "high_risk": {
+      "thr": 0.9403,
+      "TP_d": 131,
+      "FN_d": 28,
+      "FP_d": 706,
+      "TN_d": 24522,
+      "Drive_Recall": 0.8239,
+      "Drive_Precision": 0.1565,
+      "FA_1k": 6.36,
+      "Lead_Mean": 19.0,
+      "Lead_Med": 21.0
+    },
+    "caution": {
+      "thr": 0.89741,
+      "TP_d": 143,
+      "FN_d": 16,
+      "FP_d": 1007,
+      "TN_d": 24221,
+      "Drive_Recall": 0.8994,
+      "Drive_Precision": 0.1243,
+      "FA_1k": 11.99,
+      "Lead_Mean": 20.6,
+      "Lead_Med": 22.0
+    },
+    "pr_auc": 0.0934,
+    "roc_auc": 0.9445
+  },
+  "compare_high_risk": {
+    "TP_d": {
+      "verify": 131,
+      "original": 131,
+      "same": true
+    },
+    "FN_d": {
+      "verify": 28,
+      "original": 28,
+      "same": true
+    },
+    "FP_d": {
+      "verify": 706,
+      "original": 706,
+      "same": true
+    },
+    "TN_d": {
+      "verify": 24522,
+      "original": 24522,
+      "same": true
+    },
+    "Drive_Recall": {
+      "verify": 0.8239,
+      "original": 0.8239,
+      "same": true
+    },
+    "Drive_Precision": {
+      "verify": 0.1565,
+      "original": 0.1565,
+      "same": true
+    },
+    "FA_1k": {
+      "verify": 6.36,
+      "original": 6.36,
+      "same": true
+    },
+    "Lead_Mean": {
+      "verify": 19.0,
+      "original": 19.0,
+      "same": true
+    },
+    "Lead_Med": {
+      "verify": 21.0,
+      "original": 21.0,
+      "same": true
+    }
+  },
+  "compare_caution": {
+    "TP_d": {
+      "verify": 143,
+      "original": 143,
+      "same": true
+    },
+    "FN_d": {
+      "verify": 16,
+      "original": 16,
+      "same": true
+    },
+    "FP_d": {
+      "verify": 1007,
+      "original": 1007,
+      "same": true
+    },
+    "TN_d": {
+      "verify": 24221,
+      "original": 24221,
+      "same": true
+    },
+    "Drive_Recall": {
+      "verify": 0.8994,
+      "original": 0.8994,
+      "same": true
+    },
+    "Drive_Precision": {
+      "verify": 0.1243,
+      "original": 0.1243,
+      "same": true
+    },
+    "FA_1k": {
+      "verify": 11.99,
+      "original": 11.99,
+      "same": true
+    },
+    "Lead_Mean": {
+      "verify": 20.6,
+      "original": 20.6,
+      "same": true
+    },
+    "Lead_Med": {
+      "verify": 22.0,
+      "original": 22.0,
+      "same": true
+    }
+  },
+  "compare_pr_auc": {
+    "verify": 0.0934,
+    "original": 0.0934,
+    "same": true
+  },
+  "median_check": {
+    "smart_1_raw": {
+      "saved": 0.0,
+      "recomputed": 0.0,
+      "same": true
+    },
+    "smart_2_raw": {
+      "saved": 96.0,
+      "recomputed": 96.0,
+      "same": true
+    },
+    "smart_3_raw": {
+      "saved": 402.0,
+      "recomputed": 402.0,
+      "same": true
+    },
+    "smart_4_raw": {
+      "saved": 12.0,
+      "recomputed": 12.0,
+      "same": true
+    },
+    "smart_5_raw": {
+      "saved": 0.0,
+      "recomputed": 0.0,
+      "same": true
+    },
+    "smart_7_raw": {
+      "saved": 0.0,
+      "recomputed": 0.0,
+      "same": true
+    },
+    "smart_8_raw": {
+      "saved": 17.0,
+      "recomputed": 17.0,
+      "same": true
+    },
+    "smart_9_raw": {
+      "saved": 45589.0,
+      "recomputed": 45589.0,
+      "same": true
+    },
+    "smart_10_raw": {
+      "saved": 0.0,
+      "recomputed": 0.0,
+      "same": true
+    },
+    "smart_12_raw": {
+      "saved": 12.0,
+      "recomputed": 12.0,
+      "same": true
+    },
+    "smart_192_raw": {
+      "saved": 1847.0,
+      "recomputed": 1847.0,
+      "same": true
+    },
+    "smart_193_raw": {
+      "saved": 1847.0,
+      "recomputed": 1847.0,
+      "same": true
+    },
+    "smart_194_raw": {
+      "saved": 34.0,
+      "recomputed": 34.0,
+      "same": true
+    },
+    "smart_196_raw": {
+      "saved": 0.0,
+      "recomputed": 0.0,
+      "same": true
+    },
+    "smart_197_raw": {
+      "saved": 0.0,
+      "recomputed": 0.0,
+      "same": true
+    },
+    "smart_198_raw": {
+      "saved": 0.0,
+      "recomputed": 0.0,
+      "same": true
+    },
+    "smart_199_raw": {
+      "saved": 0.0,
+      "recomputed": 0.0,
+      "same": true
+    }
+  },
+  "libs": {
+    "python": "3.11.6",
+    "scikit-learn": "1.9.1",
+    "numpy": "2.1.3",
+    "pandas": "3.1.0",
+    "joblib": "1.6.0",
+    "platform": "Windows-10-10.0.26300-SP0"
+  },
+  "run": {
+    "machine": "LT013",
+    "start_kst": "2026-12-22T11:11:36+09:00",
+    "end_kst": "2026-12-22T11:14:00+09:00",
+    "elapsed_sec": 144.9
+  }
+}
