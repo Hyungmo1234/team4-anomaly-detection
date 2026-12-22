@@ -108,3 +108,85 @@ def live_meta(scores: pd.DataFrame, path: Path) -> dict:
     last = pd.to_datetime(scores["received_at"], utc=True).max()
     meta["last_received"] = last.tz_convert(KST).strftime("%m-%d %H:%M:%S")
     return meta
+
+
+# ---------------------------------------------------------------- 원격 수집 서버 (Render 등)
+# COLLECTOR_URL(환경 변수 또는 Streamlit secrets)이 있으면 원격 수집 서버의 GET /scores 를 읽어
+# 위 실시간 변환(to_frames·live_config·live_meta)을 그대로 쓴다.
+# 설정이 없거나, 서버가 잠들어 있거나(무료 플랜 콜드스타트), 오류·빈 응답이면 None을 돌려주고
+# 화면은 예외 없이 기존 파일(시연) 데이터로 돌아간다.
+
+import time
+import urllib.request
+
+REMOTE_TIMEOUT = 5.0          # 초. 콜드스타트(수십 초)를 기다리지 않고 시연 데이터로 넘어간다
+REMOTE_RETRY_SECONDS = 60.0   # 실패한 뒤 이 시간 동안은 다시 부르지 않는다 (화면이 매번 타임아웃만큼 느려지지 않게)
+_remote_cache: dict = {"url": None, "at": 0.0, "raw": None, "failed_at": None}
+
+
+def _secret(name: str) -> str:
+    try:
+        import streamlit as st
+
+        value = st.secrets.get(name, "")
+    except Exception:   # secrets.toml 이 없거나 streamlit 밖에서 부를 때
+        return ""
+    return str(value).strip() if value else ""
+
+
+def collector_url(env: dict | None = None) -> str:
+    """원격 수집 서버 주소. 환경 변수 COLLECTOR_URL → st.secrets["COLLECTOR_URL"] → ""(원격 사용 안 함)."""
+    env = os.environ if env is None else env
+    url = str(env.get("COLLECTOR_URL", "") or "").strip() or _secret("COLLECTOR_URL")
+    if not url.lower().startswith(("http://", "https://")):
+        return ""
+    return url.rstrip("/")
+
+
+def fetch_remote_scores(url: str, timeout: float = REMOTE_TIMEOUT) -> pd.DataFrame | None:
+    """GET {url}/scores → DataFrame. 실패하면 None, 보고가 없으면 빈 DataFrame."""
+    try:
+        req = urllib.request.Request(url.rstrip("/") + "/scores", headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        rows = payload.get("scores") if isinstance(payload, dict) else None
+        if not isinstance(rows, list):
+            return None
+        return pd.DataFrame(rows)
+    except Exception:
+        return None
+
+
+def remote_scores(url: str, now: float | None = None) -> pd.DataFrame | None:
+    """원격 점수. 성공하면 마지막 성공 결과를 기억하고, 실패하면 마지막 성공 결과(없으면 None)를 준다."""
+    now = time.monotonic() if now is None else now
+    c = _remote_cache
+    if c["url"] != url:
+        c.update(url=url, at=0.0, raw=None, failed_at=None)
+    if c["failed_at"] is not None and now - c["failed_at"] < REMOTE_RETRY_SECONDS:
+        return c["raw"]
+    if c["raw"] is not None and now - c["at"] < 5.0:   # 같은 순간의 여러 호출은 한 번만
+        return c["raw"]
+    raw = fetch_remote_scores(url)
+    if raw is None:
+        c["failed_at"] = now
+        return c["raw"]
+    c.update(at=now, raw=raw, failed_at=None)
+    return raw
+
+
+def remote_frames(url: str, today: pd.Timestamp) -> tuple[pd.DataFrame, pd.DataFrame, dict, dict] | None:
+    """원격 점수 → (tiered 전 scores, fleet, config, meta). 못 쓰거나 비었으면 None (→ 시연 데이터)."""
+    try:
+        raw = remote_scores(url)
+        if raw is None or raw.empty:
+            return None
+        scores, fleet = to_frames(raw, today)
+        if scores.empty:
+            return None
+        meta = live_meta(scores, Path(url))
+        meta["db"] = url
+        meta["remote"] = True
+        return scores, fleet, live_config(scores, today), meta
+    except Exception:
+        return None

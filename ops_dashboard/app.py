@@ -5,6 +5,8 @@
 화면 2개: OPS-01 관제 화면(기본), OPS-02 전체 디스크 현황(?view=disks, '모니터링 디스크' 카드 아래 버튼).
 배포(Streamlit Community Cloud): 저장소 루트 app.py가 이 파일을 실행한다.
 로컬 PC에 smartctl과 수집 엔진이 있으면 떠 있는 동안 SMART를 자동 수집한다 (dashboard/autocollect.py, 클라우드에서는 꺼짐).
+원격 수집 서버: COLLECTOR_URL(환경 변수 또는 Streamlit secrets)이 있으면 그 서버의 /scores 를 읽어 실시간으로 보여 주고,
+서버가 응답하지 않거나 아직 보고가 없으면 파일(시연) 데이터로 보여 준다 (dashboard/live.py).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from dashboard import view_disks, view_ops
 from dashboard.views_common import VIEW_DISKS, AppContext, current_view, header
 
 REFRESH_SECONDS = 10
+REMOTE_REFRESH_SECONDS = 30   # 원격 수집 서버(COLLECTOR_URL) 모드
 
 st.set_page_config(page_title="HDD 이상 탐지 관제", layout="wide", initial_sidebar_state="collapsed")
 S.inject_css()
@@ -71,6 +74,23 @@ def file_context() -> AppContext:
     )
 
 
+def remote_context() -> AppContext | None:
+    """COLLECTOR_URL 원격 수집 서버. 설정이 없거나 못 쓰면 None → 파일(시연) 데이터."""
+    try:
+        url = L.collector_url()
+        if not url:
+            return None
+        got = L.remote_frames(url, L.today_kst())
+    except Exception:
+        return None
+    if got is None:
+        return None
+    scores, fleet, config, meta = got
+    tiered = D.assign_tiers(scores, config)
+    return AppContext(config=config, meta=meta, ready=list(D.ready_makers(config)),
+                      pending=D.pending_makers(config), tiered=tiered, fleet=fleet)
+
+
 def live_context() -> AppContext:
     tiered, fleet, config, meta = load_live(_mtime(L.db_path()), L.today_kst().date().isoformat())
     return AppContext(config=config, meta=meta, ready=list(D.ready_makers(config)),
@@ -89,7 +109,8 @@ def collector_status() -> None:
 
 
 def body(live: bool) -> None:
-    ctx = live_context() if live else file_context()
+    remote = None if live else remote_context()
+    ctx = live_context() if live else (remote or file_context())
     view = current_view()
     header(ctx, "전체 디스크 현황" if view == VIEW_DISKS else "HDD 이상 탐지 관제", back=view == VIEW_DISKS)
     collector_status()
@@ -107,5 +128,7 @@ def body(live: bool) -> None:
 
 if L.live_requested():
     st.fragment(run_every=f"{REFRESH_SECONDS}s")(body)(True)
+elif L.collector_url():
+    st.fragment(run_every=f"{REMOTE_REFRESH_SECONDS}s")(body)(False)
 else:
     body(False)

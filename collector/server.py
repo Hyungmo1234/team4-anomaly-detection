@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agent"))
@@ -198,6 +199,8 @@ def default_db_path() -> str:
 def create_app(db_path: str | None = None, registry: Registry | None = None) -> FastAPI:
     path = db_path or default_db_path()
     app = FastAPI(title="HDD SMART collector")
+    # 브라우저·다른 출처에서 조회(GET)할 수 있게 연다. 대시보드(Streamlit)는 서버에서 직접 부르므로 CORS와 무관하다.
+    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
     app.state.db_path = path
     app.state.registry = registry
 
@@ -210,7 +213,7 @@ def create_app(db_path: str | None = None, registry: Registry | None = None) -> 
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "db_path": path}
+        return {"status": "ok", "ok": True, "db_path": path}
 
     @app.post("/report")
     def report(body: dict) -> dict:

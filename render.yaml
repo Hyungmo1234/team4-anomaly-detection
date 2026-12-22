@@ -1,0 +1,13 @@
+# Render Blueprint: SMART 수집 서버 (collector/server.py) 1클릭 배포
+# Render 대시보드 → New → Blueprint → 이 저장소 선택 → Apply
+services:
+  - type: web
+    name: team4-smart-collector
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-collector.txt
+    startCommand: python collector/server.py --host 0.0.0.0 --port $PORT --db /tmp/fleet.sqlite
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"

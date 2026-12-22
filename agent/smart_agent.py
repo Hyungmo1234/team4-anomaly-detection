@@ -294,7 +294,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--buffer", default=None, help="서버가 안 될 때 쌓아 두는 jsonl")
     args = parser.parse_args(argv)
     stored = load_agent_config()
-    args.url = resolve_setting(args.url, "FLEET_URL", "url", DEFAULT_URL, stored)
+    args.url = resolve_setting(args.url, "FLEET_URL", "url", DEFAULT_URL, stored).strip().rstrip("/")
     args.facility = resolve_setting(args.facility, "FACILITY", "facility", DEFAULT_FACILITY, stored)
     if args.interval <= 0:
         parser.error("--interval 은 0보다 커야 합니다.")
