@@ -84,7 +84,7 @@ if not files:
     raise FileNotFoundError(f"원본 파일을 찾지 못했습니다: {DATA_ROOT}")
 
 print(f"데이터 폴더: {DATA_ROOT} ({len(files)}개 파일)")
-print(f"결과 저장 폴더: {RESULT_DIR}")
+print(f"모델 저장 폴더: {MODEL_DIR}")
 print(pd.DataFrame({
     "상대경로": [str(p.relative_to(DATA_ROOT)) for p in files],
     "크기(MB)": [round(p.stat().st_size / 1_000_000, 1) for p in files],
