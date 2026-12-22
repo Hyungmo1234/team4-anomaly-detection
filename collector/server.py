@@ -194,6 +194,16 @@ def public_row(row: sqlite3.Row, include_raw: bool = False) -> dict:
     return item
 
 
+SIM_AGENT_PREFIX = "fake-"   # agent/fake_fleet.py (시연용 가상 장비)
+
+
+def report_source(sim_date: str, host: dict) -> str:
+    """replay = Backblaze 재생(sim_date), sim = 시연용 가상 장비, real = 실제 PC."""
+    if sim_date:
+        return "replay"
+    return "sim" if str(host.get("agent_version") or "").startswith(SIM_AGENT_PREFIX) else "real"
+
+
 def default_db_path() -> str:
     return os.environ.get("FLEET_DB", str(ROOT / "data" / "fleet.sqlite"))
 
@@ -262,7 +272,7 @@ def create_app(db_path: str | None = None, registry: Registry | None = None) -> 
                 try:
                     score = store_and_score(conn, get_registry(), device_id=device_id, day=day, record=record,
                                             hostname=hostname, facility=facility,
-                                            source="replay" if sim_date else "real", received_at=utc_now(),
+                                            source=report_source(sim_date, host), received_at=utc_now(),
                                             collected_at=collected_at)
                 except Exception as exc:  # 점수 실패가 보고 저장을 막지 않게 한다. 원인은 로그와 응답에 남긴다.
                     logger.exception("점수 계산 실패: %s", device_id)

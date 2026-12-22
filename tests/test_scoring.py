@@ -117,6 +117,7 @@ def test_ssd_and_unknown_hdd_get_health_score(tmp_path):
     tosh = score_history([{"day": "2026-12-22", "model": "TOSHIBA MG07ACA14TA", "protocol": "sata",
                            "rotation_rate": 7200, "smart_197_raw": 0}], reg)
     assert tosh.kind == "health" and "모델 파일" in tosh.note
+    assert tosh.group == "Toshiba"            # 모델 대기 제조사 HDD는 제조사별로 묶는다 (임계값은 규칙 점수)
     assert (ssd.tier1, ssd.tier2) == (0.4, 0.8)
 
 
@@ -350,3 +351,43 @@ def test_agent_interval_defaults_to_15_seconds(monkeypatch):
     assert smart_agent.DEFAULT_SECONDS == 15
     with pytest.raises(SystemExit):
         smart_agent.main(["--seconds", "0", "--url", "http://x"])
+
+
+def test_fake_fleet_scenarios():
+    """시연용 가상 장비: 구성 20대, 규칙 점수 시나리오가 의도한 등급으로 간다."""
+    sys.path.insert(0, str(ROOT / "agent"))
+    import fake_fleet as FF
+    from parse_smart import normalize_smartctl
+
+    devs = FF.DEVICES
+    assert len(devs) == 20 and len({d.serial for d in devs}) == 20
+    count = lambda maker: sum(d.maker == maker for d in devs)
+    assert (count("HGST"), count("WD"), count("Seagate"), count("Toshiba")) == (6, 6, 6, 2)
+    assert {d.scenario for d in devs if d.maker == "Toshiba"} == {FF.NORMAL}
+    assert sorted(d.scenario for d in devs if d.scenario != FF.NORMAL) == ["high", "high", "rising", "rising",
+                                                                            "watch", "watch"]
+
+    def health(dev, p, tick=0):
+        return H.health_score(normalize_smartctl(FF.health_payload(dev, p, tick))).score
+
+    rising = next(d for d in devs if d.scenario == FF.RISING and d.lag == 0)
+    path = [health(rising, p / 20, p) for p in range(21)]
+    assert path[0] < 0.4 and path[-1] == 1.0 and path == sorted(path)      # 천천히, 계속 나빠진다
+    assert 0.4 <= health(rising, 0.3) < 0.8                                 # 중간에 주의 구간을 지난다
+    watch = next(d for d in devs if d.scenario == FF.WATCH and d.maker == "WD")
+    high = next(d for d in devs if d.scenario == FF.HIGH and d.maker == "Seagate")
+    assert all(0.4 <= health(watch, p / 10, p) < 0.8 for p in range(11))
+    assert all(health(high, p / 10, p) >= 0.8 for p in range(11))
+    for d in devs:
+        if d.hgst_source is None and d.scenario == FF.NORMAL:
+            assert all(health(d, p / 10, p) < 0.4 for p in range(11)), d.serial
+            assert R.maker_of(d.model) == d.maker
+
+
+def test_fake_fleet_reports_are_marked_sim(tmp_path):
+    client, _ = _client(tmp_path)
+    client.post("/report", json={"hostname": "SIM-PC01", "agent_version": "fake-fleet-1",
+                                 "devices": [_hdd_payload(0, "SIM-HG-01")]})
+    client.post("/report", json={"hostname": "PC", "agent_version": "1.0", "devices": [_hdd_payload(0)]})
+    sources = {r["hostname"]: r["source"] for r in client.get("/scores").json()["scores"]}
+    assert sources == {"SIM-PC01": "sim", "PC": "real"}

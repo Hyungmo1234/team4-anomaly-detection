@@ -14,7 +14,7 @@ TODAY = pd.Timestamp("2026-12-22")
 
 def _row(**kw):
     base = {"device_id": "PC|S", "day": "2026-12-22", "received_at": "2026-12-22T00:00:00Z", "hostname": "PC",
-            "facility": "", "source": "real", "grp": "건강 점수", "maker": None, "model": "NVMe X", "serial": "S",
+            "facility": "", "source": "real", "grp": "기타", "maker": None, "model": "NVMe X", "serial": "S",
             "kind": "health", "risk_score": 0.1, "tier1": 0.4, "tier2": 0.8, "reason": "이상 없음",
             "note": "SSD/NVMe", "nvme_power_on_hours": 600.0, "smart_5_raw": None, "smart_187_raw": None,
             "smart_197_raw": None, "smart_198_raw": None, "smart_9_raw": None}

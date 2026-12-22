@@ -1,7 +1,7 @@
 """실시간 모드: 수집 서버 DB(scores 테이블)를 화면 데이터 형식(scores·fleet·config)으로 바꾼다.
 
 - 점수는 수집 서버가 보고마다 계산해 넣는다. 여기서는 읽기만 한다.
-- 묶음(manufacturer 칸) = 모델 점수는 제조사 이름, 모델 대상이 아니면 '건강 점수'. 묶음마다 임계값이 따로다.
+- 묶음(manufacturer 칸) = 모델 점수는 제조사 이름, 모델 대상이 아니면 '기타'. 묶음마다 임계값이 따로다.
 - 재생(Backblaze) 디스크는 기록 날짜(sim_date)가 과거라서, 재생 중인 마지막 날이 오늘이 되도록 날짜를 옮겨 보여 준다.
   DB의 원래 날짜는 그대로 두고, 화면의 note에 원래 날짜를 남긴다.
 """
@@ -21,6 +21,7 @@ REPO = Path(__file__).resolve().parents[2]
 DEFAULT_DB = REPO / "data" / "fleet.sqlite"
 KST = timezone(timedelta(hours=9))
 LIVE_FLAG = "--live"
+OLD_GROUP_NAMES = {"건강 점수": "기타"}   # 예전 수집 서버가 저장한 묶음 이름
 
 
 def live_requested(argv: list[str] | None = None) -> bool:
@@ -46,7 +47,7 @@ def read_scores(path: Path) -> pd.DataFrame:
             return pd.DataFrame()
 
 
-READING_COLS = ("received_at", "day", "risk_score", "tier1", "tier2", "level", "reason", "temperature",
+READING_COLS = ("received_at", "collected_at", "day", "risk_score", "tier1", "tier2", "level", "reason", "temperature",
                 "smart_5_raw", "smart_187_raw", "smart_197_raw", "smart_198_raw")
 
 
@@ -55,7 +56,9 @@ def _readings_frame(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
         return pd.DataFrame(columns=[*READING_COLS, "time"])
     df = df.copy()
-    df["time"] = pd.to_datetime(df["received_at"], utc=True, errors="coerce").dt.tz_convert(KST).dt.tz_localize(None)
+    measured = df["collected_at"] if "collected_at" in df.columns else df["received_at"]
+    measured = measured.where(measured.fillna("").astype(str).str.len() > 0, df["received_at"])   # 측정 시각, 없으면 받은 시각
+    df["time"] = pd.to_datetime(measured, utc=True, errors="coerce").dt.tz_convert(KST).dt.tz_localize(None)
     return df[df["time"].notna()].drop(columns="id", errors="ignore").reset_index(drop=True)
 
 
@@ -70,7 +73,7 @@ def read_readings(path: Path, device_id: str, since: pd.Timestamp | None = None,
     sql = f"SELECT id, {', '.join(READING_COLS)} FROM readings WHERE device_id = ?"
     args: list = [device_id]
     if since is not None:
-        sql += " AND received_at >= ?"
+        sql += " AND COALESCE(NULLIF(collected_at, ''), received_at) >= ?"
         args.append(_since_utc(since))
     sql = f"SELECT * FROM ({sql} ORDER BY id DESC LIMIT ?) ORDER BY id"   # 받은 순서 (같은 초 안에서도)
     with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as conn:
@@ -95,7 +98,7 @@ def to_frames(raw: pd.DataFrame, today: pd.Timestamp) -> tuple[pd.DataFrame, pd.
         shift = today - df.loc[replay, "date"].max()
         df.loc[replay, "note"] = df.loc[replay, "note"] + " · 재생 기록일 " + df.loc[replay, "day"]
         df.loc[replay, "date"] = df.loc[replay, "date"] + shift
-    df["manufacturer"] = df["grp"].astype(str)
+    df["manufacturer"] = df["grp"].astype(str).replace(OLD_GROUP_NAMES)
     df["serial_number"] = df["serial"].where(df["serial"].fillna("").str.len() > 0, df["device_id"]).astype(str)
     df["model"] = df["model"].fillna("").replace("", "(모델명 없음)")
     df["smart_9_raw"] = df["smart_9_raw"].fillna(df["nvme_power_on_hours"])
@@ -123,23 +126,25 @@ def live_config(scores: pd.DataFrame, today: pd.Timestamp) -> dict:
         latest = scores.sort_values("received_at").groupby("manufacturer").tail(1)
         for row in latest.itertuples():
             cfg = reg["makers"].get(row.manufacturer, {})
-            name = cfg.get("name") or "규칙 기반 건강 점수 (모델 아님)"
+            name = cfg.get("name") or "규칙 기반 점수 (모델 아님)"
             makers[row.manufacturer] = {"status": "ready", "model_name": name, "tier1": float(row.tier1),
                                         "tier2": float(row.tier2), "metrics": cfg.get("metrics", {})}
     for maker, cfg in reg["makers"].items():
         if maker not in makers and cfg.get("status") != "ready":
-            makers[maker] = {"status": "pending", "note": f"{cfg.get('note', '모델 준비 중')} → 규칙 건강 점수로 표시"}
+            makers[maker] = {"status": "pending", "note": f"{cfg.get('note', '모델 준비 중')} → 규칙 기반 점수로 표시"}
     periods = sorted({c.get("test_period") for c in reg["makers"].values() if c.get("test_period")})
     return {"as_of": today.date().isoformat(), "test_period": " · ".join(periods) or "—", "manufacturers": makers}
 
 
 def live_meta(scores: pd.DataFrame, path: Path) -> dict:
-    meta = {"source": "live", "db": str(path), "n_real": 0, "n_replay": 0, "last_received": None}
+    meta = {"source": "live", "db": str(path), "n_real": 0, "n_replay": 0, "n_sim": 0,
+            "last_received": None}
     if scores.empty:
         return meta
     drives = scores.drop_duplicates(["manufacturer", "serial_number"])
     meta["n_real"] = int((drives["source"] == "real").sum())
     meta["n_replay"] = int((drives["source"] == "replay").sum())
+    meta["n_sim"] = int((drives["source"] == "sim").sum())
     last = pd.to_datetime(scores["received_at"], utc=True).max()
     meta["last_received"] = last.tz_convert(KST).strftime("%m-%d %H:%M:%S")
     return meta
@@ -272,5 +277,7 @@ def fetch_remote_readings(url: str, device_id: str, since: pd.Timestamp | None =
     if df.empty or "received_at" not in df.columns:
         return _readings_frame(pd.DataFrame())
     if since is not None:
-        df = df[df["received_at"].astype(str) >= _since_utc(since)]
+        at = df["collected_at"] if "collected_at" in df.columns else df["received_at"]
+        at = at.where(at.fillna("").astype(str).str.len() > 0, df["received_at"])
+        df = df[at.astype(str) >= _since_utc(since)]
     return _readings_frame(df.sort_values("id") if "id" in df.columns else df)

@@ -63,13 +63,18 @@ def header(ctx: AppContext, title: str, back: bool = False) -> None:
         live = ctx.meta.get("source") == "live"
         if ctx.pending:
             if live:
-                notes = html.escape(f"{'·'.join(ctx.pending)}: 학습 모델 파일 없음 → 이 제조사 HDD와 SSD는 규칙 건강 점수")
+                notes = html.escape(f"{'·'.join(ctx.pending)}: 학습 모델 파일 없음 → 이 제조사 HDD와 SSD는 규칙 기반 점수")
             else:
                 notes = html.escape(" · ".join(f"{m}: 평가 진행 중 (집계 제외)" for m in ctx.pending))
             st.markdown(f'<div class="ops-sub">{notes}</div>', unsafe_allow_html=True)
     with head_r:
         if live:
-            src = S.badge(f"실시간 수집 · 실제 PC 디스크 {ctx.meta['n_real']}대 · 재생 HDD {ctx.meta['n_replay']}대", S.NORMAL)
+            parts = [f"실제 PC 디스크 {ctx.meta['n_real']}대"]
+            if ctx.meta.get("n_sim"):
+                parts.append(f"가상 장비 {ctx.meta['n_sim']}대")
+            if ctx.meta.get("n_replay"):
+                parts.append(f"재생 HDD {ctx.meta['n_replay']}대")
+            src = S.badge("실시간 수집 · " + " · ".join(parts), S.NORMAL)
             st.markdown(f'<div style="text-align:right">{src}<span class="ops-sub" style="margin-left:0.8rem">'
                         f'마지막 수신 {html.escape(str(ctx.meta.get("last_received") or "—"))}</span></div>',
                         unsafe_allow_html=True)

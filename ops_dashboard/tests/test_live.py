@@ -13,7 +13,7 @@ TODAY = pd.Timestamp("2026-12-22")
 
 def _row(**kw):
     base = {"device_id": "PC|S", "day": "2026-12-22", "received_at": "2026-12-22T00:00:00Z", "hostname": "PC",
-            "facility": "", "source": "real", "grp": "건강 점수", "maker": None, "model": "NVMe X", "serial": "S",
+            "facility": "", "source": "real", "grp": "기타", "maker": None, "model": "NVMe X", "serial": "S",
             "kind": "health", "risk_score": 0.1, "tier1": 0.4, "tier2": 0.8, "reason": "이상 없음",
             "note": "SSD/NVMe", "nvme_power_on_hours": 600.0, "smart_5_raw": None, "smart_187_raw": None,
             "smart_197_raw": None, "smart_198_raw": None, "smart_9_raw": None}
@@ -42,11 +42,11 @@ def test_frames_fit_dashboard_schema_and_tiers():
     assert scores.loc[scores["source"] == "real", "smart_9_raw"].iloc[0] == 600   # NVMe 가동 시간
     config = L.live_config(scores, TODAY)
     assert config["manufacturers"]["HGST"]["tier1"] == pytest.approx(0.24)
-    assert config["manufacturers"]["건강 점수"]["tier2"] == pytest.approx(0.8)
+    assert config["manufacturers"]["기타"]["tier2"] == pytest.approx(0.8)
     assert config["manufacturers"]["Toshiba"]["status"] == "pending"
     tiered = D.assign_tiers(scores, config)
     today = tiered[tiered["date"] == TODAY].set_index("manufacturer")["tier"]
-    assert today["HGST"] == D.TIER_HIGH and today["건강 점수"] == D.TIER_NONE
+    assert today["HGST"] == D.TIER_HIGH and today["기타"] == D.TIER_NONE
     assert fleet.loc[fleet["date"] == TODAY, "n_drives"].sum() == 2
 
 
@@ -91,8 +91,8 @@ def test_read_readings_since_and_missing_table(tmp_path):
     cols = ", ".join(L.READING_COLS)
     conn.execute(f"CREATE TABLE readings (id INTEGER PRIMARY KEY, device_id TEXT, {cols})")
     for i, at in enumerate(["2026-12-22T00:00:00Z", "2026-12-22T00:00:15Z", "2026-12-22T00:00:30Z"]):
-        conn.execute(f"INSERT INTO readings (device_id, {cols}) VALUES ('D', ?, '2026-12-22', ?, 0.3, 0.6, '정상', '', 40,"
-                     " 0, 0, 0, 0)", (at, i / 10))
+        conn.execute(f"INSERT INTO readings (device_id, {cols}) VALUES ('D', ?, ?, '2026-12-22', ?, 0.3, 0.6, '정상', '', 40,"
+                     " 0, 0, 0, 0)", (at, at, i / 10))
     conn.commit()
     conn.close()
     all_rows = L.read_readings(db, "D")

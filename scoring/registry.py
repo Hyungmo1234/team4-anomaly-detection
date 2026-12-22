@@ -14,7 +14,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = Path(__file__).with_name("models.json")
 MAKER_CSV = ROOT / "experiments" / "undersampling_hgst" / "model_manufacturer.csv"
-HEALTH_GROUP = "건강 점수"
+HEALTH_GROUP = "기타"   # 모델 대상이 아닌 디스크(SSD 등)의 화면 묶음
 
 # 모델명 앞부분으로 제조사를 고른다 (CSV에 없는 모델용). 순서가 중요하다: WDC WUH는 WD.
 PREFIXES = (

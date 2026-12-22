@@ -16,7 +16,7 @@ KIND_MODEL, KIND_HEALTH = "model", "health"
 @dataclass(frozen=True)
 class Score:
     kind: str           # model | health
-    group: str          # 대시보드 묶음: 제조사 이름(모델 점수) 또는 HEALTH_GROUP
+    group: str          # 대시보드 묶음: 제조사 이름(학습 4사 HDD) 또는 HEALTH_GROUP(SSD·그 밖의 디스크)
     maker: str | None
     risk_score: float
     tier1: float
@@ -68,11 +68,13 @@ def score_history(history: list[dict], registry: Registry) -> Score:
         return Score(KIND_MODEL, maker, maker, round(risk, 6), spec.tier1, spec.tier2,
                      _model_reason(df), f"{maker} 학습 모델 · {spec.name}")
     if is_ssd(latest):
-        note = "SSD/NVMe · 모델 대상 아님(HDD 학습 모델) · 규칙 건강 점수"
+        note = "SSD/NVMe · 모델 대상 아님(HDD 학습 모델) · 규칙 기반 점수"
     elif maker in registry.pending:
-        note = f"{maker} HDD · 모델 파일 없음({registry.pending[maker]}) · 규칙 건강 점수"
+        note = f"{maker} HDD · 모델 파일 없음({registry.pending[maker]}) · 규칙 기반 점수"
     else:
-        note = "학습 제조사 밖 HDD · 규칙 건강 점수"
+        note = "학습 제조사 밖 HDD · 규칙 기반 점수"
     health = health_score(latest)
-    return Score(KIND_HEALTH, HEALTH_GROUP, maker, health.score, registry.health_tier1, registry.health_tier2,
+    # 모델 파일을 기다리는 제조사 HDD는 화면에서 제조사별로 보이게 그 이름으로 묶는다 (점수·임계값은 규칙 점수)
+    group = maker if not is_ssd(latest) and maker in registry.pending else HEALTH_GROUP
+    return Score(KIND_HEALTH, group, maker, health.score, registry.health_tier1, registry.health_tier2,
                  health.reason, note)
