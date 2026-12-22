@@ -20,7 +20,7 @@ SPARK_MINUTES = 15                 # 디스크 지도 타일 안의 작은 선
 REPORT_SECONDS = 15
 REMOTE_WORKERS = 8
 MINUTE_COLS = ["date", "risk_score", *D.SMART_COLS]
-CACHE_SECONDS = 20.0               # 원격: 화면을 다시 그릴 때마다 디스크 수만큼 부르지 않게
+CACHE_SECONDS = 10.0               # 원격: 화면을 다시 그릴 때마다 디스크 수만큼 부르지 않게
 _cache: dict = {"key": None, "at": 0.0, "df": None}
 
 

@@ -391,3 +391,23 @@ def test_fake_fleet_reports_are_marked_sim(tmp_path):
     client.post("/report", json={"hostname": "PC", "agent_version": "1.0", "devices": [_hdd_payload(0)]})
     sources = {r["hostname"]: r["source"] for r in client.get("/scores").json()["scores"]}
     assert sources == {"SIM-PC01": "sim", "PC": "real"}
+
+
+def test_fake_fleet_loop_restarts_scenario(monkeypatch):
+    """--loop: 끝나면 마지막 상태를 rest만큼 보여 준 뒤 진행률 0부터 다시."""
+    sys.path.insert(0, str(ROOT / "agent"))
+    import fake_fleet as FF
+
+    seen, sleeps = [], []
+    monkeypatch.setattr(FF, "load_hgst_rows", lambda devices: {})
+    monkeypatch.setattr(FF, "_send", lambda *a, **k: 0)
+    monkeypatch.setattr(FF, "tick_payloads", lambda devices, hgst, p, tick: seen.append(round(p, 2)) or {"H": []})
+
+    def fake_sleep(_):
+        sleeps.append(1)
+        if len(sleeps) >= 11:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(FF.time, "sleep", fake_sleep)
+    FF.main(["--seconds", "15", "--minutes", "1", "--loop", "--rest", "0.25"])   # 4회 + 쉬기 1회
+    assert seen == [0.0, 0.33, 0.67, 1.0, 1.0, 0.0, 0.33, 0.67, 1.0, 1.0, 0.0]

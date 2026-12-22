@@ -11,6 +11,7 @@
 
 실행: py -3 agent\\fake_fleet.py --server http://127.0.0.1:8000
       --prefill 20  이면 지난 20분치 15초 기록을 먼저 한꺼번에 채운다 (화면을 바로 보여 줄 때).
+      --loop        시나리오가 끝나면 마지막 상태를 --rest분 보여 준 뒤 지금 시각부터 처음부터 다시 (무한 반복).
 """
 
 from __future__ import annotations
@@ -201,9 +202,11 @@ def run(args) -> None:
     print(f"가상 장비 {len(devices)}대 · PC {len({d.host for d in devices})}대 · {args.seconds:g}초 간격 · "
           f"시나리오 {args.minutes:g}분({ticks}회) → {args.server}")
     send_history(args.server, devices, hgst, start)
+    rest = max(1, round(args.rest * 60 / args.seconds)) if args.loop else 0
     tick = 0
     while True:
-        p = min(1.0, tick / (ticks - 1))
+        cycle, pos = divmod(tick, ticks + rest) if args.loop else (0, tick)
+        p = min(1.0, pos / (ticks - 1))
         at = start + timedelta(seconds=tick * args.seconds)
         errors = sum(_send(args.server, host, payloads, at)
                      for host, payloads in tick_payloads(devices, hgst, p, tick).items())
@@ -212,8 +215,10 @@ def run(args) -> None:
                 print(f"지난 {args.prefill:g}분 기록 {prefill}회 채움")
         else:
             label = "시나리오 끝, 마지막 상태 유지" if p >= 1 else f"진행 {p:.0%}"
+            if args.loop:
+                label = f"{cycle + 1}회차 · {label}"
             print(f"[{tick + 1}] {datetime.now(KST):%H:%M:%S} {label}" + (f" · 오류 {errors}" if errors else ""))
-            if p >= 1 and not args.hold:
+            if p >= 1 and not args.hold and not args.loop:
                 return
             wait = (at + timedelta(seconds=args.seconds) - datetime.now(KST)).total_seconds()
             time.sleep(max(0.0, wait))
@@ -227,8 +232,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--minutes", type=float, default=20.0, help="시나리오 길이(분). 점점 나빠지는 장비가 이 시간 동안 위험까지 간다")
     parser.add_argument("--prefill", type=float, default=0.0, help="시작 전에 지난 몇 분치 기록을 한꺼번에 채울지")
     parser.add_argument("--no-hold", dest="hold", action="store_false", help="시나리오가 끝나면 멈춘다 (기본: 마지막 상태를 계속 보냄)")
+    parser.add_argument("--loop", action="store_true", help="끝나면 처음부터 다시 (무한 반복)")
+    parser.add_argument("--rest", type=float, default=1.0, help="--loop: 다시 시작하기 전 마지막 상태를 보여 줄 시간(분)")
     args = parser.parse_args(argv)
-    if args.seconds <= 0 or args.minutes <= 0 or args.prefill < 0:
+    if args.seconds <= 0 or args.minutes <= 0 or args.prefill < 0 or args.rest < 0:
         parser.error("간격·길이는 0보다 커야 합니다")
     try:
         run(args)

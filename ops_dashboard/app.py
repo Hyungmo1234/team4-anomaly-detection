@@ -26,7 +26,7 @@ from dashboard import view_disks, view_ops
 from dashboard.views_common import VIEW_DISKS, AppContext, current_view, header
 
 REFRESH_SECONDS = 10
-REMOTE_REFRESH_SECONDS = 30   # 원격 수집 서버(COLLECTOR_URL) 모드
+REMOTE_REFRESH_SECONDS = 15   # 원격 수집 서버(COLLECTOR_URL) 모드
 
 st.set_page_config(page_title="HDD 이상 탐지 관제", layout="wide", initial_sidebar_state="collapsed")
 S.inject_css()

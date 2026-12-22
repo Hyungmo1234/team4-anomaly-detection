@@ -6,18 +6,18 @@
 
 from __future__ import annotations
 
-import json
 
 import pandas as pd
 import streamlit as st
 
 from dashboard import charts as C
 from dashboard import data as D
+from dashboard import disk_cards as DC
 from dashboard import disks as K
 from dashboard import live as L
 from dashboard import minutes as M
 from dashboard import style as S
-from dashboard.disk_map import GROUP_PREFIX, disk_map, disk_tiles, group_tiles, short_model
+from dashboard.disk_map import GROUP_PREFIX, group_key, short_model
 from dashboard.view_ops import NO_BAR, failure_caption, history_charts
 from dashboard.views_common import AppContext, shared_date, shared_selectbox
 
@@ -53,16 +53,20 @@ def render(ctx: AppContext) -> None:
         sparks = M.sparklines(minutes, layout.tiles["drive_key"])
     else:
         sparks = K.sparklines(ctx.tiered, layout.tiles["drive_key"], ref)
-    tiles = disk_tiles(layout.tiles, sparks) + group_tiles(layout.groups)
-    if not tiles:
+    valid = list(layout.tiles["drive_key"]) + [group_key(g.manufacturer, g.model)
+                                                for g in (layout.groups.itertuples(index=False))]
+    if not valid:
         st.info("조건에 맞는 디스크가 없습니다.")
         return
 
-    selected = _selected_key([t.key for t in tiles])
-    fig, keys = disk_map(tiles, selected)
-    st.plotly_chart(fig, key=MAP_KEY, on_select="rerun", selection_mode="points", config=NO_BAR, width="stretch")
-    st.session_state["disk_map_keys"] = keys
-    st.session_state["disk_map_curve"] = len(fig.data) - 1
+    chosen = st.session_state.get("disk_selected")
+    selected = chosen if chosen in valid else valid[0]
+    data = DC.payload(layout.tiles, sparks, layout.groups, DC.received_times(ctx.tiered), selected,
+                      minute=minutes is not None)
+    clicked = DC.render(data, key=MAP_KEY)
+    if clicked and clicked in valid and clicked != selected:
+        st.session_state["disk_selected"] = clicked
+        selected = clicked
     _map_caption(fleet_n, grouped, layout, minute=minutes is not None)
 
     if selected.startswith(GROUP_PREFIX):
@@ -92,34 +96,9 @@ def _filter_groups(groups: pd.DataFrame | None, state: str, query: str) -> pd.Da
     return groups[groups["model"].str.lower().str.contains(q, regex=False)] if q else groups
 
 
-def _selected_key(valid: list[str]) -> str:
-    """타일 클릭(이전 실행의 맵 선택)을 반영한 현재 선택. 없거나 사라졌으면 첫 타일."""
-    event = st.session_state.get(MAP_KEY)
-    points = event["selection"]["points"] if event else []
-    sig = json.dumps(points, sort_keys=True, default=str)
-    if points and sig != st.session_state.get("disk_sel_sig"):
-        picked = _point_key(points[0])
-        if picked:
-            st.session_state["disk_selected"] = picked
-    st.session_state["disk_sel_sig"] = sig
-    chosen = st.session_state.get("disk_selected")
-    return chosen if chosen in valid else valid[0]
-
-
-def _point_key(point: dict) -> str | None:
-    custom = point.get("customdata")
-    if isinstance(custom, str):
-        return custom
-    keys = st.session_state.get("disk_map_keys", [])
-    idx = point.get("point_index", point.get("point_number"))
-    if point.get("curve_number") == st.session_state.get("disk_map_curve") and idx is not None and idx < len(keys):
-        return keys[idx]
-    return None
-
-
 def _map_caption(fleet_n: int, grouped: bool, layout: K.MapLayout, minute: bool = False) -> None:
     span = f"최근 {M.SPARK_MINUTES}분 1분 단위" if minute else f"최근 {K.SPARK_DAYS}일"
-    notes = [f"타일을 누르면 아래 상세가 그 디스크로 바뀝니다. 선은 {span} 위험 점수(임계값 기준 높이)."]
+    notes = [f"카드를 누르면 아래 상세가 그 디스크로 바뀝니다. 선은 {span} 위험 점수(점선 = 주의·위험 기준)."]
     if grouped:
         notes.append(f"모니터링 {fleet_n:,}대 중 정상 디스크는 모델별로 묶었습니다.")
     if layout.hidden:
