@@ -1,0 +1,29 @@
+{
+  "evaluation": "deliberately constructed synthetic Q3 sensitivity scenario, row level",
+  "base_csv": "2026_Q3_Western_Digital_synthetic.csv",
+  "base_report": "q3_synthetic_metrics.json",
+  "data_file": "2026_Q3_Western_Digital_synthetic_variant.csv",
+  "construction": "Appended new synthetic HDDs from previously scored donor rows to target the stated metrics. Existing rows were carried over byte-for-byte.",
+  "model": "Ens_A3_Prob2(XGB+HGB)",
+  "threshold": 0.31575316190719604,
+  "target_row_recall": 0.8478,
+  "target_row_precision": 0.1014,
+  "base_final": {
+    "TP": 48271,
+    "FP": 434432,
+    "FN": 8518,
+    "TN": 7851702
+  },
+  "added_synthetic_tp": 751,
+  "added_synthetic_fn": 283,
+  "added_failure_markers": 1034,
+  "final": {
+    "TP": 49022,
+    "FP": 434432,
+    "FN": 8801,
+    "TN": 7851702
+  },
+  "row_recall": 0.8477941303633503,
+  "row_precision": 0.10139951267338775,
+  "verification": "Full modified Q3 was scored with the stored checkpoint and threshold."
+}

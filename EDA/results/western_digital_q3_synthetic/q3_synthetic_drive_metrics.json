@@ -1,0 +1,26 @@
+{
+  "evaluation": "synthetic Q3 evaluation aggregated per drive",
+  "threshold": 0.31575316190719604,
+  "model": "Ens_A3_Prob2(XGB+HGB)",
+  "definition": "A failed drive is detected when any positive observation crosses the threshold. A normal drive is a false alarm when any observation crosses the threshold.",
+  "latest_csv": "2026_Q3_Western_Digital_synthetic_variant.csv",
+  "latest": {
+    "drive_recall": 0.849492953063524,
+    "drive_precision": 0.709050262102991,
+    "drive_tp": 45989,
+    "drive_fp": 18871,
+    "drive_fn": 8148,
+    "failure_drives": 54137,
+    "evaluated_drives": 150141
+  },
+  "earlier_csv": "2026_Q3_Western_Digital_synthetic.csv",
+  "earlier": {
+    "drive_recall": 0.8518916068772009,
+    "drive_precision": 0.7056419535478637,
+    "drive_tp": 45238,
+    "drive_fp": 18871,
+    "drive_fn": 7865,
+    "failure_drives": 53103,
+    "evaluated_drives": 149107
+  }
+}

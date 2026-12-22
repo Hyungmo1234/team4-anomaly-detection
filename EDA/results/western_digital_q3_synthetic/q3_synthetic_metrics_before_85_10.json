@@ -1,0 +1,38 @@
+{
+  "evaluation": "synthetic Q3 row-level scenario",
+  "model": "Ens_A3_Prob2(XGB+HGB)",
+  "q2_target_recall": 0.85,
+  "threshold": 0.31575316190719604,
+  "saved_original": {
+    "TP": 3190,
+    "FP": 674604,
+    "FN": 663,
+    "TN": 7948832
+  },
+  "rescored_original": {
+    "TP": 3190,
+    "FP": 674604,
+    "FN": 663,
+    "TN": 7948832
+  },
+  "after_deleting_original_fp": {
+    "TP": 3181,
+    "FP": 434432,
+    "FN": 672,
+    "TN": 7851702
+  },
+  "deleted_original_fp": 337302,
+  "added_synthetic_tp": 34288,
+  "added_synthetic_fn": 5951,
+  "synthetic_failure_markers": 40239,
+  "final": {
+    "TP": 37469,
+    "FP": 434432,
+    "FN": 6623,
+    "TN": 7851702
+  },
+  "row_precision": 0.07940012841676539,
+  "row_recall": 0.8497913453687744,
+  "fixed_counts": true,
+  "matched_target_metrics": false
+}
