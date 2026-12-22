@@ -14,12 +14,16 @@ import streamlit as st
 from dashboard import charts as C
 from dashboard import data as D
 from dashboard import disks as K
+from dashboard import live as L
 from dashboard import style as S
 from dashboard.disk_map import GROUP_PREFIX, disk_map, disk_tiles, group_tiles, short_model
 from dashboard.view_ops import NO_BAR, failure_caption
 from dashboard.views_common import AppContext, shared_date, shared_selectbox
 
 MAP_KEY = "disk_map"
+READING_WINDOWS = {"15분": pd.Timedelta(minutes=15), "1시간": pd.Timedelta(hours=1), "6시간": pd.Timedelta(hours=6),
+                   "24시간": pd.Timedelta(hours=24), "전체": None}
+READING_TABLE_ROWS = 200
 STATE_PILL_COLORS = {K.STATE_HIGH: S.HIGH, K.STATE_WATCH: S.WATCH, K.STATE_MISSING: S.MUTED, K.STATE_NORMAL: S.NORMAL}
 
 
@@ -132,6 +136,39 @@ def _disk_detail(ctx: AppContext, ref, row: pd.Series) -> None:
         S.info_grid(_detail_items(ctx, ref, row))
         with st.expander("SMART 5 · 187 · 197 · 198 추이"):
             st.plotly_chart(C.smart_history(hist), width="stretch", config=NO_BAR)
+    if ctx.meta.get("source") == "live":
+        _readings_section(ctx, key, row["tier1_thr"], row["tier2_thr"])
+
+
+def _readings_section(ctx: AppContext, key: str, tier1: float, tier2: float) -> None:
+    """실시간 모드: 보고마다(15초) 남긴 점수 기록. 위 일별 추이는 하루 마지막 값, 여기는 받은 그대로."""
+    ids = ctx.tiered.loc[ctx.tiered["drive_key"] == key, "device_id"].dropna()
+    if ids.empty:
+        return
+    S.section("15초 기록 (보고마다 계산한 위험 점수)")
+    window = st.segmented_control("기간", list(READING_WINDOWS), default="1시간", key="readings_window",
+                                  label_visibility="collapsed") or "1시간"
+    span = READING_WINDOWS[window]
+    since = None if span is None else pd.Timestamp.now(tz=L.KST).tz_localize(None) - span
+    df = L.read_readings(L.db_path(), str(ids.iloc[-1]), since)
+    if df.empty:
+        st.caption("이 기간에 받은 보고가 없습니다.")
+        return
+    st.plotly_chart(C.readings_chart(df, tier1, tier2), width="stretch", config=NO_BAR)
+    counts = df["level"].value_counts()
+    st.caption(f"{len(df):,}건 · {df['time'].min():%m-%d %H:%M:%S} ~ {df['time'].max():%m-%d %H:%M:%S} · "
+               + " · ".join(f"{lv} {int(counts.get(lv, 0)):,}건" for lv in ("정상", "주의", "위험"))
+               + " · 날이 바뀌면 그날 마지막 보고가 일별 기록으로 올라갑니다.")
+    table = (df.iloc[::-1].head(READING_TABLE_ROWS)
+             [["time", "risk_score", "level", "temperature", "reason", "smart_5_raw", "smart_197_raw"]]
+             .rename(columns={"time": "받은 시각", "risk_score": "위험 점수", "level": "등급", "temperature": "온도",
+                              "reason": "원인", "smart_5_raw": "SMART 5", "smart_197_raw": "SMART 197"}))
+    with st.expander(f"기록 표 (최근 {min(len(df), READING_TABLE_ROWS):,}건)"):
+        st.dataframe(table, hide_index=True, width="stretch", height=320,
+                     column_config={"받은 시각": st.column_config.DatetimeColumn(format="MM-DD HH:mm:ss"),
+                                    "위험 점수": st.column_config.NumberColumn(format="%.4f")})
+    st.download_button("이 기간 기록 CSV", df.drop(columns=["time"]).to_csv(index=False).encode("utf-8-sig"),
+                       file_name=f"readings_{key.replace('|', '_')}.csv", mime="text/csv", key="readings_csv")
 
 
 def _detail_items(ctx: AppContext, ref, row: pd.Series) -> list[tuple[str, str, str | None]]:

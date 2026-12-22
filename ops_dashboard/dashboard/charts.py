@@ -81,3 +81,26 @@ def smart_history(hist: pd.DataFrame) -> go.Figure:
     fig.update_xaxes(tickformat="%m-%d")
     fig.update_yaxes(rangemode="tozero")
     return fig
+
+
+def readings_chart(df: pd.DataFrame, tier1: float, tier2: float) -> go.Figure:
+    """15초 기록: 위험 점수(왼쪽 축, 점 색 = 그때 등급) + 온도(오른쪽 축)."""
+    colors = {"위험": HIGH, "주의": WATCH}
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    fig.add_scatter(x=df["time"], y=df["risk_score"], mode="lines+markers", name="위험 점수",
+                    line=dict(color=NAVY, width=2), marker=dict(size=5, color=[colors.get(v, NAVY) for v in df["level"]]),
+                    customdata=df[["level", "reason"]].to_numpy(),
+                    hovertemplate="%{x|%H:%M:%S}<br>점수 %{y:.4f} · %{customdata[0]}<br>%{customdata[1]}<extra></extra>")
+    if df["temperature"].notna().any():
+        fig.add_scatter(x=df["time"], y=df["temperature"], mode="lines", name="온도(°C)", secondary_y=True,
+                        line=dict(color="#9AA5B1", width=1.5, dash="dot"),
+                        hovertemplate="%{x|%H:%M:%S}<br>%{y:.0f}°C<extra></extra>")
+    fig.add_hline(y=tier2, line_dash="dash", line_color=HIGH, annotation_text=f"위험 {tier2:.4f}",
+                  annotation_position="top right", annotation_font_color=HIGH)
+    fig.add_hline(y=tier1, line_dash="dash", line_color=WATCH, annotation_text=f"주의 {tier1:.4f}",
+                  annotation_position="bottom right", annotation_font_color=WATCH)
+    fig.update_layout(height=330, **BASE_LAYOUT)
+    fig.update_yaxes(title_text="위험 점수", range=[0, 1.02], secondary_y=False)
+    fig.update_yaxes(title_text="온도(°C)", rangemode="tozero", showgrid=False, secondary_y=True)
+    fig.update_xaxes(tickformat="%H:%M:%S")
+    return fig

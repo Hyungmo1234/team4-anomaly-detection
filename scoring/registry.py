@@ -66,20 +66,24 @@ class ModelSpec:
     tier1: float
     tier2: float
     loader: Callable[[], Any]
+    weights: list[float] | None = None   # 여러 모델을 섞을 때 비율 (예: [0.9, 0.1]). 없으면 단순 평균
     _model: Any = field(default=None, init=False, repr=False)
 
     def predict_rows(self, frame: pd.DataFrame) -> list[float]:
-        """행마다 확률. 여러 모델(EasyEnsemble 목록)이면 평균. 로지스틱 회귀 파이프라인은 학습 때처럼 float64."""
+        """행마다 확률. 여러 모델(목록)이면 weights 비율로 섞고, 없으면 평균. 로지스틱 회귀 파이프라인은 float64."""
         if self._model is None:
             self._model = self.loader()
         models = self._model if isinstance(self._model, list) else [self._model]
+        weights = self.weights or [1.0] * len(models)
+        if len(weights) != len(models):
+            raise ValueError(f"{self.maker}: 모델 {len(models)}개인데 weights가 {len(weights)}개입니다")
         X = frame[self.features]
         total = None
-        for model in models:
+        for model, w in zip(models, weights):
             dtype = "float64" if type(model).__name__ == "Pipeline" else "float32"
-            p = model.predict_proba(X.to_numpy(dtype=dtype))[:, 1]
+            p = model.predict_proba(X.to_numpy(dtype=dtype))[:, 1] * w
             total = p if total is None else total + p
-        return [float(v) for v in total / len(models)]
+        return [float(v) for v in total / sum(weights)]
 
     def predict(self, frame: pd.DataFrame) -> float:
         """마지막 행(오늘)의 확률."""
@@ -121,7 +125,7 @@ def load_registry(path: Path = CONFIG_PATH) -> Registry:
             features = json.load(f)["features"]
         models[maker] = ModelSpec(maker=maker, name=cfg["name"], features=list(features),
                                   tier1=float(cfg["tier1"]), tier2=float(cfg["tier2"]),
-                                  loader=_joblib_loader(model_path))
+                                  loader=_joblib_loader(model_path), weights=cfg.get("weights"))
     health = config["health"]
     return Registry(models=models, pending=pending,
                     health_tier1=float(health["tier1"]), health_tier2=float(health["tier2"]))

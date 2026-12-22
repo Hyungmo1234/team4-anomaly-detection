@@ -203,8 +203,9 @@ def test_ever_feature_uses_whole_history(tmp_path):
     for d in range(70):
         day = (pd.Timestamp("2025-10-01") + pd.Timedelta(days=d)).date().isoformat()
         rec = {"model": "HGST X", "protocol": "sata", "smart_197_raw": 5 if d == 0 else 0}
-        conn.execute("INSERT INTO daily VALUES ('D', ?, ?)", (day, __import__("json").dumps(rec)))
-    hist = _history(conn, "D", "2025-12-09")
+        conn.execute("INSERT INTO daily (device_id, day, record_json) VALUES ('D', ?, ?)",
+                     (day, __import__("json").dumps(rec)))
+    hist = _history(conn, "D", "2025-12-10")   # 그날 앞까지 확정된 기록
     assert len(hist) == 70
     feats = F.build_features(pd.DataFrame(hist), ["smart_197_raw_ever"])
     assert feats["smart_197_raw_ever"].iloc[-1] == 1
@@ -233,3 +234,119 @@ def test_nan_fields_do_not_make_false_alerts():
     h = H.health_score({"protocol": "nvme", "nvme_critical_warning": nan, "nvme_media_errors": nan,
                         "nvme_percentage_used": 5})
     assert h.score < 0.1 and "nan" not in h.reason
+
+
+# ---------------------------------------------------------------- 15초 기록과 하루 확정
+
+def _client(tmp_path, registry=None):
+    from fastapi.testclient import TestClient
+
+    from collector.server import create_app
+
+    db = tmp_path / "f.sqlite"
+    return TestClient(create_app(str(db), registry=registry or _registry(tmp_path))), db
+
+
+def _post(client, raw, at, serial="HG-1"):
+    return client.post("/report", json={"hostname": "PC", "collected_at": at, "devices": [_hdd_payload(raw, serial)]})
+
+
+def test_every_report_is_kept_and_day_is_finalized_next_day(tmp_path):
+    import sqlite3
+
+    client, db = _client(tmp_path)
+    for i, raw in enumerate((1, 2, 4)):                     # 2026-12-21 (KST) 하루에 3번
+        _post(client, raw, f"2026-12-21T0{i}:00:00Z")
+    conn = sqlite3.connect(db)
+    assert conn.execute("SELECT COUNT(*) FROM readings").fetchone()[0] == 3
+    assert conn.execute("SELECT COUNT(*) FROM daily").fetchone()[0] == 0     # 아직 그날이 끝나지 않음
+    assert conn.execute("SELECT COUNT(*) FROM scores").fetchone()[0] == 1    # 일 단위 화면용 최신 1건
+
+    _post(client, 5, "2026-12-22T00:00:00Z")                # 다음 날 첫 보고 → 전날 마지막 보고가 daily로
+    daily = conn.execute("SELECT day, record_json, reading_id FROM daily").fetchall()
+    last_id = conn.execute("SELECT MAX(id) FROM readings WHERE day = '2026-12-21'").fetchone()[0]
+    assert [(d, rid) for d, _, rid in daily] == [("2026-12-21", last_id)]
+    assert '"smart_197_raw": 4' in daily[0][1]
+    levels = [r[0] for r in conn.execute("SELECT level FROM readings ORDER BY id")]
+    assert levels == ["정상", "정상", "주의", "주의"]       # 0.1 0.2 0.4 0.5 / 주의 0.3 위험 0.6
+
+
+def test_today_score_uses_finalized_past_plus_current_report(tmp_path):
+    """오늘 점수 = 확정된 과거 일별 기록 + 방금 받은 보고. 같은 날 앞선 보고는 피처에 섞이지 않는다."""
+    import sqlite3
+
+    from collector.live_scores import _history
+
+    client, db = _client(tmp_path)
+    _post(client, 3, "2026-12-20T00:00:00Z")
+    _post(client, 1, "2026-12-21T00:00:00Z")
+    _post(client, 7, "2026-12-21T01:00:00Z")
+    hist = _history(sqlite3.connect(db), "PC|HG-1", "2026-12-21")
+    assert [h["day"] for h in hist] == ["2026-12-20"]
+    assert client.get("/scores").json()["scores"][0]["risk_score"] == pytest.approx(0.7)
+
+
+def test_late_report_refinalizes_past_day(tmp_path):
+    import sqlite3
+
+    client, db = _client(tmp_path)
+    _post(client, 1, "2026-12-20T00:00:00Z")
+    _post(client, 2, "2026-12-21T00:00:00Z")                # 12-20 확정 (raw 1)
+    _post(client, 6, "2026-12-20T05:00:00Z")                # 12-20 보고가 늦게 도착
+    _post(client, 2, "2026-12-21T01:00:00Z")                # 다음 보고 때 12-20을 다시 확정
+    rec = sqlite3.connect(db).execute("SELECT record_json FROM daily WHERE day = '2026-12-20'").fetchone()[0]
+    assert '"smart_197_raw": 6' in rec
+
+
+def test_server_start_finalizes_days_that_ended_while_off(tmp_path):
+    import sqlite3
+
+    client, db = _client(tmp_path)
+    _post(client, 1, "2025-01-01T00:00:00Z")                # 그 뒤로 보고 없음
+    assert sqlite3.connect(db).execute("SELECT COUNT(*) FROM daily").fetchone()[0] == 0
+    _client(tmp_path)                                       # 서버 다시 시작
+    assert sqlite3.connect(db).execute("SELECT COUNT(*) FROM daily").fetchone()[0] == 1
+
+
+def test_readings_endpoint_returns_recent_in_order(tmp_path):
+    client, _ = _client(tmp_path)
+    for i in range(5):
+        _post(client, i, f"2026-12-22T00:00:{i * 15:02d}Z")
+    out = client.get("/readings/PC|HG-1", params={"limit": 3}).json()["readings"]
+    assert [r["smart_197_raw"] for r in out] == [2, 3, 4]
+    assert "record_json" not in out[0] and out[-1]["level"] == "주의"
+
+
+def test_level_boundaries():
+    from collector.live_scores import level_of
+
+    assert [level_of(v, 0.3, 0.6) for v in (0.29, 0.3, 0.6)] == ["정상", "주의", "위험"]
+
+
+def test_weighted_blend():
+    class Const:
+        def __init__(self, p):
+            self.p = p
+
+        def predict_proba(self, X):
+            return np.column_stack([1 - np.full(len(X), self.p), np.full(len(X), self.p)])
+
+    spec = R.ModelSpec(maker="HGST", name="blend", features=["a"], tier1=0.1, tier2=0.2,
+                       loader=lambda: [Const(1.0), Const(0.0)], weights=[0.9, 0.1])
+    assert spec.predict(pd.DataFrame({"a": [0.0]})) == pytest.approx(0.9)
+    spec.weights = [1.0]
+    with pytest.raises(ValueError):
+        spec.predict(pd.DataFrame({"a": [0.0]}))
+
+
+def test_agent_interval_defaults_to_15_seconds(monkeypatch):
+    sys.path.insert(0, str(ROOT / "agent"))
+    import smart_agent
+
+    slept = []
+    monkeypatch.setattr(smart_agent, "run_once", lambda args: (_ for _ in ()).throw(KeyboardInterrupt))
+    monkeypatch.setattr(smart_agent, "load_agent_config", lambda: {})
+    monkeypatch.setattr(smart_agent.time, "sleep", slept.append)
+    assert smart_agent.DEFAULT_SECONDS == 15
+    with pytest.raises(SystemExit):
+        smart_agent.main(["--seconds", "0", "--url", "http://x"])

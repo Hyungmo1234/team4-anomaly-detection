@@ -81,11 +81,20 @@ py -3 ops_dashboard/scripts/build_ui_data.py HGST=경로/hgst_q3.parquet Toshiba
 ## 실시간 모드 (각 PC 보고 → 보고마다 점수)
 
 ```
-시연 PC들 (agent/smart_agent.py, 5분마다) ─┐
+시연 PC들 (agent/smart_agent.py, 15초마다) ─┐
 재생 에이전트 (agent/replay_hdd.py)        ─┼─POST /report→ 수집 서버(collector, :8000) ─ scores 테이블 → 대시보드 --live
 ```
 
-수집 서버가 보고를 받을 때마다 디스크 종류에 맞는 점수 **하나**를 계산해 `data/fleet.sqlite`의 `scores` 테이블에 넣습니다 (디스크·날짜당 1행, 같은 날 다시 오면 덮어씀).
+수집 서버가 보고를 받을 때마다 디스크 종류에 맞는 점수 **하나**를 계산해 `data/fleet.sqlite`에 남깁니다.
+
+| 표 | 내용 |
+|---|---|
+| `readings` | 보고 1건 = 1행 (15초 기록). 지우지 않습니다. 점수·등급(정상/주의/위험)·온도·SMART 요약·계산에 쓴 레코드 |
+| `daily` | 확정된 하루 기록. 날이 바뀌면(다음 날 첫 보고 때, 또는 서버를 다시 켤 때) 그날 마지막 보고가 올라갑니다. 늦게 온 과거 보고가 있으면 그날을 다시 확정합니다 |
+| `scores` | 디스크·날짜당 가장 최근 점수 1행 (일 단위 화면용, 보고마다 덮어씀) |
+
+모델 피처(7·30일 변화량 등)는 학습 때처럼 **일 단위**라서, 오늘 점수 = 확정된 과거 일별 기록 + 방금 받은 보고로 계산합니다. 15초마다 점수가 다시 계산되지만, HDD SMART 값은 하루 안에서 거의 변하지 않으므로 모델 점수는 천천히 움직입니다 (SSD 건강 점수는 온도·오류가 바로 반영).
+디스크 상세 화면 아래 "15초 기록"에서 기간(15분·1시간·6시간·24시간·전체)별 점수·온도 추이와 기록 표를 보고 CSV로 받을 수 있습니다. API: `GET /readings/{device_id}?limit=240`.
 
 | 디스크 | 점수 | 화면 묶음 | 임계값 (주의 / 고위험) |
 |---|---|---|---|
@@ -93,7 +102,7 @@ py -3 ops_dashboard/scripts/build_ui_data.py HGST=경로/hgst_q3.parquet Toshiba
 | SSD/NVMe, 모델이 없는 제조사 HDD (Toshiba·WD·Seagate) | 규칙 기반 건강 점수 (모델 아님): NVMe 경고 플래그·예비 공간·미디어 오류·수명 사용률·온도, SATA는 SMART 5/187/197/198·자가진단 | `건강 점수` | 0.4 / 0.8 |
 
 제조사별 점수를 평균 내지 않습니다. HDD 모델은 SSD 항목을 입력으로 받지 못하고, 제조사마다 점수 눈금(임계값)이 다릅니다. 디스크 상세의 "점수 종류"에 어느 쪽인지 적힙니다.
-팀원 모델 파일이 생기면 `scoring/models.json`에서 그 제조사를 `"status": "ready"`로 바꾸고 `model_path`·`meta_path`(학습 피처 목록이 든 JSON)·`tier1`·`tier2`를 채웁니다.
+팀원 모델 파일이 생기면 `scoring/models.json`에서 그 제조사를 `"status": "ready"`로 바꾸고 `model_path`·`meta_path`(학습 피처 목록이 든 JSON)·`tier1`(주의)·`tier2`(위험)를 채웁니다. 모델 파일이 여러 모델의 목록이면 `"weights": [0.9, 0.1]`처럼 섞는 비율을 줄 수 있습니다 (없으면 평균).
 
 시연 순서 (중앙 PC, 저장소 루트):
 
@@ -104,7 +113,7 @@ py -3 -m streamlit run ops_dashboard/app.py -- --live          (10초마다 새�
 py -3 agent\replay_hdd.py run --server http://127.0.0.1:8000 --interval 10
 ```
 
-- 시연 PC마다: `py -3 agent\smart_agent.py --url http://<중앙 PC IP>:8000 --facility 시연실` (`--once`로 한 번만 보낼 수 있음).
+- 시연 PC마다: `py -3 agent\smart_agent.py --url http://<중앙 PC IP>:8000 --facility 시연실` (기본 15초마다, `--seconds 30`으로 바꾸기, `--once`로 한 번만).
 - 재생 에이전트: Backblaze 2025 Q4 HGST 실제 기록 16대(고장 4대: 모델이 고장 전에 잡은 3대 + 놓친 1대, 정상 12대)를 가상 PC 4대(`REPLAY-01`~`04`)로 보냅니다.
   처음 30일(피처 준비용)은 바로 보내고, 그다음은 `--interval`초마다 하루씩 40일입니다 (10초면 약 7분). 고장 난 디스크는 고장일 뒤 기록이 없어 "미수신"이 됩니다.
   화면에서는 재생 중인 마지막 날이 오늘이 되도록 날짜를 옮겨 보여 주고, 원래 날짜는 "점수 종류"에 "재생 기록일"로 남깁니다.
@@ -122,7 +131,7 @@ ops_dashboard/
 │   ├── view_ops.py         OPS-01 관제 화면
 │   ├── view_disks.py       OPS-02 전체 디스크 현황
 │   ├── views_common.py     머리글, 두 화면이 같이 쓰는 필터, 화면 전환
-│   ├── live.py             실시간 모드: 수집 서버 scores 테이블 → 화면 데이터
+│   ├── live.py             실시간 모드: 수집 서버 scores·readings 테이블 → 화면 데이터
 │   ├── data.py             로드, 티어·연속 경보·원인·우선순위 계산
 │   ├── disks.py            디스크별 상태(미수신 포함), 개별/묶음 타일 배치
 │   ├── disk_map.py         디스크 맵 그림 (Plotly)

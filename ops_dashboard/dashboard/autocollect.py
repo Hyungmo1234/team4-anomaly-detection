@@ -10,7 +10,7 @@
 - DB 폴더에 쓸 수 있고, 다른 대시보드 프로세스가 이미 수집 중이 아니다 (락 파일)
 - 수집 엔진 의존성(fastapi, httpx, scoring)을 import할 수 있다 → 백그라운드 스레드에서 확인, 실패하면 상태만 '꺼짐'
 
-주기: OPS_AUTOCOLLECT_INTERVAL(초, 기본 300, 최소 30). 첫 수집은 시작 직후 백그라운드에서 한다.
+주기: OPS_AUTOCOLLECT_INTERVAL(초, 기본 15, 최소 5). 에이전트(smart_agent) 기본 간격과 같다. 첫 수집은 시작 직후 백그라운드에서 한다.
 """
 
 from __future__ import annotations
@@ -28,8 +28,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 AGENT_DIR = REPO / "agent"
 LOCK_NAME = ".ops_autocollect.lock"
-DEFAULT_INTERVAL = 300
-MIN_INTERVAL = 30
+DEFAULT_INTERVAL = 15
+MIN_INTERVAL = 5
 WINDOWS_SMARTCTL = Path(r"C:\Program Files\smartmontools\bin\smartctl.exe")
 KST = timezone(timedelta(hours=9))
 

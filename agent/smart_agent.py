@@ -26,6 +26,7 @@ from parse_smart import parse_scan_line
 DEFAULT_SMARTCTL = r"C:\Program Files\smartmontools\bin\smartctl.exe"
 DEFAULT_URL = "http://192.168.50.162:8000"
 DEFAULT_FACILITY = "미지정"
+DEFAULT_SECONDS = 15.0   # 실시간 관제: 15초마다 보고
 BUFFER_LIMIT = 500
 AGENT_VERSION = "0.2.0"
 CONFIG_NAME = "agent_config.json"
@@ -289,24 +290,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--facility", default=None)
     parser.add_argument("--hostname", default=socket.gethostname())
     parser.add_argument("--smartctl", default=None, help="smartctl 실행 파일. 기본은 Windows 설치 경로 또는 PATH")
-    parser.add_argument("--interval", type=float, default=5.0, help="분 단위. 기본 5")
+    parser.add_argument("--seconds", type=float, default=DEFAULT_SECONDS, help=f"보고 간격(초). 기본 {DEFAULT_SECONDS:g}")
+    parser.add_argument("--interval", type=float, default=None, help="보고 간격(분). 주면 --seconds 대신 쓴다")
     parser.add_argument("--once", action="store_true", help="한 번만 보내고 끝냅니다.")
     parser.add_argument("--buffer", default=None, help="서버가 안 될 때 쌓아 두는 jsonl")
     args = parser.parse_args(argv)
     stored = load_agent_config()
     args.url = resolve_setting(args.url, "FLEET_URL", "url", DEFAULT_URL, stored).strip().rstrip("/")
     args.facility = resolve_setting(args.facility, "FACILITY", "facility", DEFAULT_FACILITY, stored)
-    if args.interval <= 0:
-        parser.error("--interval 은 0보다 커야 합니다.")
-    log(f"호스트 {args.hostname}, 설비 {args.facility}, 서버 {args.url}, smartctl {resolve_smartctl(args.smartctl)}")
+    seconds = args.interval * 60 if args.interval is not None else args.seconds
+    if seconds <= 0:
+        parser.error("보고 간격은 0보다 커야 합니다.")
+    log(f"호스트 {args.hostname}, 설비 {args.facility}, 서버 {args.url}, 간격 {seconds:g}초, "
+        f"smartctl {resolve_smartctl(args.smartctl)}")
     while True:
+        started = time.monotonic()
         try:
             run_once(args)
         except Exception as exc:  # 한 주기가 죽어도 다음 주기를 계속한다.
             log(f"수집 주기 오류: {exc}")
         if args.once:
             return 0
-        time.sleep(args.interval * 60)
+        time.sleep(max(0.0, seconds - (time.monotonic() - started)))   # 수집에 걸린 시간만큼 덜 쉰다
 
 
 if __name__ == "__main__":

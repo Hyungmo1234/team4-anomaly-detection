@@ -19,10 +19,12 @@ sys.path.insert(0, str(ROOT / "agent"))
 sys.path.insert(0, str(ROOT))
 from parse_smart import RAW_IDS, normalize_smartctl  # noqa: E402
 
-from collector.live_scores import init_scores, report_day, store_and_score  # noqa: E402
+from collector.live_scores import KST, finalize_days, init_scores, report_day, store_and_score  # noqa: E402
 from scoring.registry import Registry, load_registry  # noqa: E402
 
 logger = logging.getLogger("collector")
+READINGS_LIMIT = 240      # 15초 × 240 = 1시간
+READINGS_MAX = 20_000
 
 RAW_COLUMNS = [f"smart_{attr_id}_raw" for attr_id in RAW_IDS]
 NVME_COLUMNS = [
@@ -210,6 +212,8 @@ def create_app(db_path: str | None = None, registry: Registry | None = None) -> 
         return app.state.registry
     with connect(path) as conn:
         init_db(conn)
+        finalize_days(conn, datetime.now(KST).date().isoformat())   # 서버가 꺼져 있는 동안 지난 날을 확정
+        conn.commit()
 
     @app.get("/health")
     def health() -> dict:
@@ -258,7 +262,8 @@ def create_app(db_path: str | None = None, registry: Registry | None = None) -> 
                 try:
                     score = store_and_score(conn, get_registry(), device_id=device_id, day=day, record=record,
                                             hostname=hostname, facility=facility,
-                                            source="replay" if sim_date else "real", received_at=utc_now())
+                                            source="replay" if sim_date else "real", received_at=utc_now(),
+                                            collected_at=collected_at)
                 except Exception as exc:  # 점수 실패가 보고 저장을 막지 않게 한다. 원인은 로그와 응답에 남긴다.
                     logger.exception("점수 계산 실패: %s", device_id)
                     score_errors.append({"device_id": device_id, "error": f"{type(exc).__name__}: {exc}"})
@@ -281,6 +286,19 @@ def create_app(db_path: str | None = None, registry: Registry | None = None) -> 
                 """
             ).fetchall()
         return {"scores": [dict(row) for row in rows]}
+
+    @app.get("/readings/{device_id:path}")
+    def readings(device_id: str, limit: int = READINGS_LIMIT) -> dict:
+        """15초 기록 (최근 limit건, 오래된 것부터). 계산에 쓴 레코드(record_json)는 빼고 돌려준다."""
+        limit = max(1, min(limit, READINGS_MAX))
+        with connect(path) as conn:
+            init_db(conn)
+            rows = conn.execute(
+                "SELECT * FROM (SELECT * FROM readings WHERE device_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id",
+                (device_id, limit),
+            ).fetchall()
+        return {"device_id": device_id,
+                "readings": [{k: row[k] for k in row.keys() if k != "record_json"} for row in rows]}
 
     @app.get("/devices")
     def devices() -> dict:

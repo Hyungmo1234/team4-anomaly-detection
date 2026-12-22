@@ -73,3 +73,30 @@ def test_broken_day_row_is_dropped():
     raw.loc[len(raw)] = {**_row(device_id="X|Y", serial="Y"), "day": "2025-13-45"}
     scores, _ = L.to_frames(raw, TODAY)
     assert "Y" not in set(scores["serial_number"])
+
+
+def test_read_readings_since_and_missing_table(tmp_path):
+    import sqlite3
+
+    from dashboard import live as L
+
+    db = tmp_path / "f.sqlite"
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE scores (x)")
+    conn.commit()
+    conn.close()
+    assert L.read_readings(db, "D").empty                       # 예전 DB: readings 표 없음
+
+    conn = sqlite3.connect(db)
+    cols = ", ".join(L.READING_COLS)
+    conn.execute(f"CREATE TABLE readings (id INTEGER PRIMARY KEY, device_id TEXT, {cols})")
+    for i, at in enumerate(["2026-12-22T00:00:00Z", "2026-12-22T00:00:15Z", "2026-12-22T00:00:30Z"]):
+        conn.execute(f"INSERT INTO readings (device_id, {cols}) VALUES ('D', ?, '2026-12-22', ?, 0.3, 0.6, '정상', '', 40,"
+                     " 0, 0, 0, 0)", (at, i / 10))
+    conn.commit()
+    conn.close()
+    all_rows = L.read_readings(db, "D")
+    assert list(all_rows["risk_score"]) == [0.0, 0.1, 0.2]
+    assert all_rows["time"].iloc[0] == pd.Timestamp("2026-12-22 09:00:00")   # 한국 시각
+    recent = L.read_readings(db, "D", since=pd.Timestamp("2026-12-22 09:00:10"))
+    assert len(recent) == 2

@@ -46,6 +46,30 @@ def read_scores(path: Path) -> pd.DataFrame:
             return pd.DataFrame()
 
 
+READING_COLS = ("received_at", "day", "risk_score", "tier1", "tier2", "level", "reason", "temperature",
+                "smart_5_raw", "smart_187_raw", "smart_197_raw", "smart_198_raw")
+
+
+def read_readings(path: Path, device_id: str, since: pd.Timestamp | None = None, limit: int = 20_000) -> pd.DataFrame:
+    """한 디스크의 15초 기록 (오래된 것부터). since(한국 시각)가 있으면 그 뒤만. 표가 없으면 빈 표."""
+    empty = pd.DataFrame(columns=[*READING_COLS, "time"])
+    if not path.exists():
+        return empty
+    sql = f"SELECT id, {', '.join(READING_COLS)} FROM readings WHERE device_id = ?"
+    args: list = [device_id]
+    if since is not None:
+        sql += " AND received_at >= ?"
+        args.append(since.tz_localize(KST).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ"))
+    sql = f"SELECT * FROM ({sql} ORDER BY id DESC LIMIT ?) ORDER BY id"   # 받은 순서 (같은 초 안에서도)
+    with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as conn:
+        try:
+            df = pd.read_sql_query(sql, conn, params=[*args, limit])
+        except pd.errors.DatabaseError:   # 예전 수집 서버라 readings 표가 없음
+            return empty
+    df["time"] = pd.to_datetime(df["received_at"], utc=True, errors="coerce").dt.tz_convert(KST).dt.tz_localize(None)
+    return df[df["time"].notna()].drop(columns="id").reset_index(drop=True)
+
+
 def to_frames(raw: pd.DataFrame, today: pd.Timestamp) -> tuple[pd.DataFrame, pd.DataFrame]:
     """DB 행 → (scores, fleet). scores는 data.REQUIRED_SCORE_COLS를 모두 갖는다."""
     if raw.empty:
@@ -68,7 +92,7 @@ def to_frames(raw: pd.DataFrame, today: pd.Timestamp) -> tuple[pd.DataFrame, pd.
     df["risk_score"] = df["risk_score"].astype(float)
     keep = ["date", "manufacturer", "serial_number", "model", "risk_score", "smart_5_raw", "smart_187_raw",
             "smart_197_raw", "smart_198_raw", "smart_9_raw", "top_reason", "note", "kind", "source",
-            "hostname", "received_at", "tier1", "tier2"]
+            "hostname", "received_at", "tier1", "tier2", "device_id"]
     scores = df[keep].reset_index(drop=True)
     fleet = (scores.groupby(["date", "manufacturer", "model"])["serial_number"].nunique()
              .rename("n_drives").reset_index())
