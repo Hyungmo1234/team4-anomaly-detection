@@ -17,7 +17,6 @@ def stream(paths):
         take=[c for c in names if mapping[c] in KEY+['date','failure']+METRICS]
         if not {'date','serial_number'}.issubset(mapping.values()) or len(set(map(mapping.get,take)))!=len(take):
             raise ValueError(f'{file} 날짜·시리얼 열 또는 중복 열 확인')
-        if not set(METRICS).intersection(mapping.values()):raise ValueError(f'{file} METRICS/RENAME 확인')
         for b in pd.read_csv(file,usecols=take,dtype={c:'string' for c in take if mapping[c] in KEY},chunksize=CHUNK):
             b=b.rename(columns=mapping)
             if 'model' not in b:b['model']='단일그룹'

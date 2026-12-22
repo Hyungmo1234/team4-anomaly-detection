@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 import pandas as pd
 import numpy as np
-METRICS=[f'smart_{i}_raw' for i in [5,187,188,197,198,9,194,199,1,3,7,10,12,193,241,242]]
+METRICS=[f'smart_{i}_raw' for i in [5,187,188,196,197,198]]
 MIN_N=100  # 모델·컬럼별 최소 관측 장비 수
 
 
@@ -11,17 +11,20 @@ def _bounds(sample):
     for model,g in sample.groupby(level=0):
         for c in METRICS:
             v=g[c].dropna()
+            if v.empty:continue
             q1,q3=v.quantile([.25,.75])
             w=q3-q1
             rows.append([model,c,len(v),q1,q3,w,q1-1.5*w,q3+1.5*w])
     return pd.DataFrame(rows,columns=['model','metric','N','Q1','Q3','IQR','low','high'])
 
-NAMES={5:'재할당 섹터 수',187:'복구 불가 오류 보고',188:'명령 시간 초과',197:'불량 의심 섹터 수',198:'오프라인 복구 불가 섹터 수',9:'누적 가동시간',194:'장치 내부 온도',199:'인터페이스 CRC 오류 수',1:'읽기 오류율',3:'회전 시작 시간',7:'탐색 오류율',10:'회전 재시도 횟수',12:'전원 작동 횟수',193:'헤드 로드·언로드 횟수',241:'누적 쓰기량',242:'누적 읽기량'}
+NAMES={5:'재할당 섹터 수',187:'복구 불가 오류 보고',188:'명령 시간 초과',
+       196:'재할당 이벤트 수',197:'불량 의심 섹터 수',198:'오프라인 복구 불가 섹터 수'}
 LABEL={f'smart_{k}_raw':v for k,v in NAMES.items()}
 
 def inspect_metric(d,b,c):
     r=b.loc[b.metric.eq(c)].set_index('model').reindex(d.model).reset_index(drop=True)
     v=d[c].reset_index(drop=True)
+    r[["N","high","low"]]=r[["N","high","low"]].astype(float)
     known=r.N.ge(MIN_N)&r.low.notna()&r.high.notna()
     state=np.select([v.isna(),~known,v.gt(r.high),v.lt(r.low)],
                     ['미수집','기준 부족','상한 이탈','하한 이탈'],default='범위 내')
@@ -61,7 +64,6 @@ class SmartIQR:
         keys=['date','model','serial_number']
         if d.empty or not set(keys)<=set(d) or d[keys].isna().any().any():
             raise ValueError('date, model, serial_number 값이 필요합니다.')
-        if not set(METRICS).intersection(d.columns):raise ValueError('SMART 원본 컬럼을 확인하세요.')
         d['date']=pd.to_datetime(d.date,errors='raise').dt.normalize()
         for key in keys[1:]:
             d[key]=d[key].astype(str).str.strip()
@@ -104,7 +106,8 @@ class SmartIQR:
         if config['version']!=1 or config['minimum']!=MIN_N:raise ValueError('기준 파일 버전 불일치')
         model=cls(config['brand'])
         model.end=config['end']
-        model.bounds=pd.DataFrame(config['bounds'])
+        model.bounds=pd.DataFrame(config['bounds'], columns=['model','metric','N','Q1','Q3','IQR','low','high'])
+        model.bounds=model.bounds.loc[model.bounds.metric.isin(METRICS) & model.bounds.N.gt(0)].copy()
         for col in ['N','Q1','Q3','IQR','low','high']:
             model.bounds[col]=pd.to_numeric(model.bounds[col])
         return model

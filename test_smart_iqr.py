@@ -14,6 +14,18 @@ class SmartIQRTests(unittest.TestCase):
             date="2026-04-01", model="demo", serial_number=range(100), smart_5_raw=0
         ))
 
+    def test_only_available_core_metrics(self):
+        for brand in ("WD", "Toshiba"):
+            detector = SmartIQR(brand).fit(self.data.assign(smart_196_raw=0, smart_9_raw=0))
+            batch = self.data.iloc[:1].assign(smart_196_raw=4, smart_5_raw=2, smart_9_raw=99)
+            status, detail = detector.predict(batch)
+            self.assertEqual(status["평가항목수"].tolist(), [2])
+            self.assertEqual(status["표시"].iloc[0], "재할당 섹터 수 이탈 · 재할당 이벤트 수 이탈")
+            self.assertEqual(detail["이탈량"].tolist(), [2, 4])
+            missing = batch[["date","model","serial_number","smart_9_raw"]]
+            self.assertEqual(detector.predict(missing)[0]["표시"].iloc[0], "판단 보류")
+            self.assertTrue(SmartIQR(brand).fit(missing).predict(batch)[1].empty)
+
     def test_zero_iqr_and_unseen_model(self):
         detector = SmartIQR("Demo").fit(self.data)
         batch = self.data.iloc[:3].copy()
