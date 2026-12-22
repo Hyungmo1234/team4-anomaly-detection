@@ -124,6 +124,7 @@ def to_frames(raw: pd.DataFrame, today: pd.Timestamp) -> tuple[pd.DataFrame, pd.
     keep = ["date", "manufacturer", "serial_number", "model", "risk_score", "smart_5_raw", "smart_187_raw",
             "smart_197_raw", "smart_198_raw", "smart_9_raw", "top_reason", "note", "kind", "source",
             "hostname", "received_at", "tier1", "tier2", "device_id"]
+    keep += [c for c in ("outside_n", "outside_cols", "limits_json") if c in df.columns]   # 컬럼별 임계 이탈 (새 서버)
     scores = df[keep].reset_index(drop=True)
     fleet = (scores.groupby(["date", "manufacturer", "model"])["serial_number"].nunique()
              .rename("n_drives").reset_index())

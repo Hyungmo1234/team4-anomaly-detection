@@ -14,6 +14,7 @@ from collections import OrderedDict
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
+from scoring import column_limits
 from scoring.registry import Registry
 from scoring.score import Score, score_history
 
@@ -23,6 +24,7 @@ SMART_KEEP = ("smart_5_raw", "smart_187_raw", "smart_197_raw", "smart_198_raw", 
 RECORD_KEYS = ("model", "serial", "protocol", "rotation_rate", "media_kind", "smart_status")
 
 LEVEL_NORMAL, LEVEL_WATCH, LEVEL_HIGH = "정상", "주의", "위험"
+LIMIT_COLUMNS = (("outside_n", "INTEGER"), ("outside_cols", "TEXT"), ("limits_json", "TEXT"))
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS daily (
@@ -40,6 +42,7 @@ SCHEMA = [
         hostname TEXT, facility TEXT, source TEXT, grp TEXT, maker TEXT, model TEXT, serial TEXT,
         kind TEXT, risk_score REAL, tier1 REAL, tier2 REAL, reason TEXT, note TEXT,
         nvme_power_on_hours REAL, {", ".join(f"{c} REAL" for c in SMART_KEEP)},
+        outside_n INTEGER, outside_cols TEXT, limits_json TEXT,
         PRIMARY KEY (device_id, day))""",
 ]
 
@@ -49,6 +52,10 @@ def init_scores(conn: sqlite3.Connection) -> None:
         conn.execute(sql)
     if "reading_id" not in {row[1] for row in conn.execute("PRAGMA table_info(daily)")}:   # 예전 DB
         conn.execute("ALTER TABLE daily ADD COLUMN reading_id INTEGER")
+    have = {row[1] for row in conn.execute("PRAGMA table_info(scores)")}
+    for col, kind in LIMIT_COLUMNS:   # 컬럼별 임계값 칸이 없던 예전 DB
+        if col not in have:
+            conn.execute(f"ALTER TABLE scores ADD COLUMN {col} {kind}")
 
 
 def level_of(score: float, tier1: float, tier2: float) -> str:
@@ -132,7 +139,8 @@ def store_and_score(conn: sqlite3.Connection, registry: Registry, *, device_id: 
                "record_json": json.dumps(compact, ensure_ascii=False)}
     daily_score = {**common, "maker": score.maker, "model": record.get("model") or "",
                    "serial": record.get("serial") or "", "note": score.note,
-                   "nvme_power_on_hours": record.get("nvme_power_on_hours")}
+                   "nvme_power_on_hours": record.get("nvme_power_on_hours"),
+                   **column_limits.summary(column_limits.check(compact, score.group))}
     _insert(conn, "INSERT INTO readings", reading)
     _insert(conn, "INSERT OR REPLACE INTO scores", daily_score)
     return score

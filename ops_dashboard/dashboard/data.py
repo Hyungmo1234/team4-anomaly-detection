@@ -253,6 +253,7 @@ TABLE_COLUMNS = {
     "risk_score": "위험 점수",
     "tier_label": "등급",
     "streak": "연속 경보(일)",
+    "limit_label": "임계 이탈",
     "reason": "주요 이상 원인",
     "action": "권장 조치",
 }
@@ -263,6 +264,9 @@ def priority_table(alerts_with_reasons: pd.DataFrame) -> pd.DataFrame:
     df = alerts_with_reasons.sort_values(["tier", "streak", "risk_score"], ascending=False, kind="stable").copy()
     df["tier_label"] = df["tier"].map(TIER_LABEL)
     df["action"] = df["tier"].map(ACTION)
+    from dashboard import limits as LM   # limits가 scoring을 불러오므로 필요할 때만
+    df = LM.add_limits(df)
+    df["limit_label"] = [LM.label(n) + (f" · {c}" if n else "") for n, c in zip(df["outside_n"], df["outside_cols"])]
     table = df[list(TABLE_COLUMNS)].rename(columns=TABLE_COLUMNS)
     table.index = df["drive_key"].to_numpy()
     return table

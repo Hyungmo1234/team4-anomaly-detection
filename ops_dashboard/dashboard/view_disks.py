@@ -12,6 +12,7 @@ import html
 import pandas as pd
 import streamlit as st
 
+from dashboard import limits as LM
 from dashboard import charts as C
 from dashboard import data as D
 from dashboard import disk_cards as DC
@@ -165,8 +166,36 @@ def _disk_detail(ctx: AppContext, ref, row: pd.Series, minutes: pd.DataFrame | N
     hist = D.drive_history(ctx.tiered, key, ref, 30)
     history_charts(hist, row, minutes, key, smart_in_expander=True,
                    right=lambda: S.info_grid(_detail_items(ctx, ref, row)))
+    _limits_section(hist.iloc[-1] if not hist.empty else row, row)
     if ctx.meta.get("source") == "live":
         _readings_section(ctx, key, row["tier1_thr"], row["tier2_thr"])
+
+
+def _limits_section(latest: pd.Series, row: pd.Series) -> None:
+    """컬럼별 임계값 점검: 어떤 SMART 항목이 기준을 벗어났는지 (점수와 별개 기준)."""
+    table = LM.detail_table(LM.row_checks_json(latest))
+    n_out = int(table["판정"].isin(["상한 초과", "하한 미달"]).sum()) if not table.empty else 0
+    color = S.HIGH if n_out >= 2 else S.WATCH if n_out == 1 else S.NORMAL
+    S.section(f"컬럼별 임계값 점검 · {LM.label(n_out)}")
+    st.markdown(S.badge(LM.label(n_out), color), unsafe_allow_html=True)
+    nvme = str(latest.get("kind", "")).lower() == "nvme"
+    st.caption(f"기준: {LM.source_text(str(row['manufacturer']), nvme)} · 미수집 항목은 이탈로 세지 않습니다.")
+    if table.empty:
+        st.info("검사할 SMART 값이 없습니다.")
+        return
+    css = {"상한 초과": f"background-color:{S.tint(S.HIGH, 0.18)};color:{S.HIGH};font-weight:700",
+           "하한 미달": f"background-color:{S.tint(S.WATCH, 0.18)};color:{S.WATCH};font-weight:700",
+           "범위 내": f"color:{S.NORMAL}", "미수집": f"color:{S.MUTED}"}
+    styled = table.style.map(lambda v: css.get(v, ""), subset=["판정"]).format(
+        {"현재 값": _fmt_num, "하한": _fmt_num, "상한": _fmt_num})
+    st.dataframe(styled, hide_index=True, width="stretch", height=min(38 + 35 * len(table), 420))
+
+
+def _fmt_num(v) -> str:
+    if v is None or (isinstance(v, float) and pd.isna(v)):
+        return "—"
+    v = float(v)
+    return f"{v:,.0f}" if v.is_integer() or abs(v) >= 1000 else f"{v:,.1f}"
 
 
 def _readings_section(ctx: AppContext, key: str, tier1: float, tier2: float) -> None:

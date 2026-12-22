@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from dashboard import limits as LM
 from dashboard.data import ALL, TIER_LABEL
 
 STATE_HIGH, STATE_WATCH, STATE_NORMAL, STATE_MISSING = "고위험", "주의", "정상", "미수신"
@@ -40,8 +41,9 @@ def disk_states(tiered: pd.DataFrame, ref_date, maker: str = ALL,
     last["streak"] = np.where(on_ref, last["streak"], 0).astype(int)
     hours = last["smart_9_raw"] if "smart_9_raw" in last.columns else pd.Series(np.nan, index=last.index)
     last["power_on_hours"] = hours.astype(float)
+    last = LM.add_limits(last)
     cols = ["drive_key", "manufacturer", "serial_number", "model", "state", "risk_score", "streak",
-            "days_missing", "power_on_hours", "date", "tier1_thr", "tier2_thr"]
+            "days_missing", "power_on_hours", "date", "tier1_thr", "tier2_thr", *LM.COLUMNS]
     return sort_states(last[cols].rename(columns={"date": "last_date"}), SORT_STATE)
 
 

@@ -1,0 +1,44 @@
+{
+  "about": "SMART 컬럼별 임계값. 값이 [low, high] 밖이면 '이탈'. null = 그쪽 경계 없음.",
+  "groups": {
+    "HGST": {
+      "source": "HGST IQR 경계 (HGST_B2_IQR_STATUS.ipynb: 2025 Q2~2026 Q1 음성 참조 표본 359,526행, Q1-1.5×IQR ~ Q3+1.5×IQR)",
+      "limits": {
+        "smart_5_raw": [0.0, 0.0],
+        "smart_197_raw": [0.0, 0.0],
+        "smart_198_raw": [0.0, 0.0],
+        "smart_9_raw": [11347.5, 83159.5],
+        "smart_194_raw": [24.5, 44.5],
+        "smart_199_raw": [0.0, 0.0],
+        "smart_1_raw": [0.0, 0.0],
+        "smart_3_raw": [-612.0, 1020.0],
+        "smart_7_raw": [0.0, 0.0],
+        "smart_10_raw": [0.0, 0.0],
+        "smart_12_raw": [-4.5, 31.5],
+        "smart_193_raw": [306.5, 3334.5],
+        "smart_241_raw": [14134755000.0, 450208330000.0],
+        "smart_242_raw": [405518480000.0, 985044400000.0]
+      }
+    }
+  },
+  "default_hdd": {
+    "source": "공통 운영 기준 (제조사 IQR 경계가 아직 없음): 섹터·CRC 오류 0 초과, 온도 55°C 이상",
+    "limits": {
+      "smart_5_raw": [null, 0.0],
+      "smart_187_raw": [null, 0.0],
+      "smart_197_raw": [null, 0.0],
+      "smart_198_raw": [null, 0.0],
+      "smart_199_raw": [null, 0.0],
+      "smart_194_raw": [null, 54.0]
+    }
+  },
+  "default_nvme": {
+    "source": "NVMe 공통 운영 기준: 경고 플래그·미디어 오류 0 초과, 온도 70°C 이상, 수명 사용 90% 이상",
+    "limits": {
+      "nvme_critical_warning": [null, 0.0],
+      "nvme_media_errors": [null, 0.0],
+      "nvme_temperature": [null, 69.0],
+      "nvme_percentage_used": [null, 89.0]
+    }
+  }
+}

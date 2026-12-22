@@ -10,6 +10,8 @@ from __future__ import annotations
 import math
 
 import pandas as pd
+
+from dashboard import limits as LM
 import streamlit as st
 
 from dashboard.disk_map import group_key, short_model
@@ -89,6 +91,10 @@ CSS = """
 .serial { font-size: 11px; font-weight: 650; color: #CBD5E1; max-width: 100%; padding: 0 2px;
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spark { width: 100%; height: 16px; display: block; margin-top: 2px; }
+.limit { font-size: 9.5px; font-weight: 650; line-height: 1.2; margin-top: 1px; padding: 0 5px; border-radius: 999px;
+         white-space: nowrap; color: #64748B; }
+.limit.out { color: #FCA5A5; background: rgba(239, 68, 68, 0.16); }
+.limit.out1 { color: #FCD34D; background: rgba(245, 158, 11, 0.15); }
 .score { font-size: 13px; font-weight: 760; font-variant-numeric: tabular-nums; line-height: 1.1; letter-spacing: -0.01em; }
 @media (prefers-reduced-motion: reduce) {
   .card, .card.flash, .card.s-high, .card.s-watch, .led.on, .s-high .platter, .livebar .beat::after, .livebar .bars span, .spark .now { animation: none; transition: none; }
@@ -192,6 +198,7 @@ function card(c, selected, onPick, clocks) {
   const score = el("div", "score", c.value + (c.unit || ""));
   score.style.color = c.cls === "normal" ? "#E2E8F0" : c.color;
   b.appendChild(score);
+  if (!c.group && c.limit) b.appendChild(el("div", "limit" + (c.limitN >= 2 ? " out" : c.limitN === 1 ? " out1" : ""), c.limit));
   if (!c.group) b.appendChild(spark(c.spark, c.color));
   const tick = () => {
     const a = ago(c.received);
@@ -302,10 +309,14 @@ def _disk_card(r, spark_row: pd.Series | None, received: str | None, minute: boo
         tip += f"\n가동 {hours:,.0f}시간"
     if r.streak:
         tip += f"\n연속 경보 {r.streak}일"
+    n_out = int(getattr(r, "outside_n", 0) or 0)
+    if n_out:
+        tip += f"\n임계 이탈 {n_out}개: {r.outside_cols}"
     return {"key": r.drive_key, "title": r.serial_number, "short": short_serial(r.serial_number),
             "model": short_model(r.manufacturer, r.model),
             "state": r.state, "cls": _STATE_CLASS[r.state], "color": color, "value": value, "unit": unit,
-            "spark": spark, "received": received, "facts": facts, "tip": tip, "group": False}
+            "spark": spark, "received": received, "facts": facts, "tip": tip, "group": False,
+            "limit": LM.label(n_out) if hasattr(r, "outside_n") else "", "limitN": n_out}
 
 
 def _group_card(g) -> dict:
