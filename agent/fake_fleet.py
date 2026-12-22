@@ -85,18 +85,19 @@ def health_state(dev: Device, p: float, tick: int) -> dict:
     wobble = 0.8 * math.sin(tick / 3 + len(dev.serial)) + 0.4 * math.sin(tick / 7)
     s = {"temp": dev.base_temp + wobble, "5": 0, "187": 0, "197": 0, "198": 0, "failed": False}
     if dev.scenario == WATCH:
-        s.update({"197": 8})                                     # 대기 섹터 8 → 0.6 주의
+        s.update({"197": 6 + round(2 * math.sin(tick / 9))})     # 대기 섹터 4~8 오르내림 → 0.7대 주의
     elif dev.scenario == HIGH:
-        s.update({"5": 312 + tick // 8, "197": 48, "187": 6})    # 재할당 섹터 300+ → 0.9 위험
+        s.update({"5": 312 + tick // 4, "197": 48 + tick // 12, "187": 6})   # 재할당 섹터가 천천히 늘어남 → 0.8대 위험
     elif dev.scenario == RISING:
         q = max(0.0, (p - dev.lag) / (1 - dev.lag))
         s["temp"] = _ramp(q, 0.10, 0.30, dev.base_temp, 57) + wobble   # 55°C 넘으면 0.4 주의
         if q >= 0.35:
-            s["197"] = round(_ramp(q, 0.35, 0.55, 1, 9))             # 0.6
+            s["197"] = round(_ramp(q, 0.35, 0.55, 1, 9))             # 0.6 → 0.7
         if q >= 0.55:
-            s["5"] = round(_ramp(q, 0.55, 0.75, 10, 96))              # 0.7
+            s["197"] = round(_ramp(q, 0.55, 0.90, 9, 160))            # 0.7 → 0.86 (서서히)
+            s["5"] = round(_ramp(q, 0.55, 0.75, 10, 96))
         if q >= 0.75:
-            s["5"] = round(_ramp(q, 0.75, 0.90, 104, 260))            # 0.9 위험
+            s["5"] = round(_ramp(q, 0.75, 0.90, 104, 260))            # 위험
         s["failed"] = q >= 0.90                                       # 1.0 자가진단 실패
     return s
 
@@ -134,11 +135,16 @@ def load_hgst_rows(devices: list[Device]) -> dict[str, list[dict]]:
     return out
 
 
-def hgst_payload(dev: Device, row: dict) -> dict:
+HGST_TEMP_STEPS = (0, 1, 2, 1, 0, -1, -2, -1)   # 15초마다 온도를 이만큼 흔든다 (8가지라 서버 점수 캐시가 듣는다)
+
+
+def hgst_payload(dev: Device, row: dict, tick: int | None = None) -> dict:
     table = []
     for key, value in row.items():
         if key.startswith("smart_") and key.endswith("_raw") and value is not None:
             attr_id = int(key.split("_")[1])
+            if attr_id == 194 and tick is not None:
+                value = value + HGST_TEMP_STEPS[tick % len(HGST_TEMP_STEPS)]
             entry = {"id": attr_id, "raw": {"value": value}}
             if row.get(f"smart_{attr_id}_normalized") is not None:
                 entry["value"] = row[f"smart_{attr_id}_normalized"]
@@ -187,7 +193,7 @@ def send_history(server: str, devices: list[Device], hgst: dict[str, list[dict]]
 def tick_payloads(devices: list[Device], hgst: dict[str, list[dict]], p: float, tick: int) -> dict[str, list[dict]]:
     by_host: dict[str, list[dict]] = {}
     for dev in devices:
-        payload = hgst_payload(dev, hgst[dev.serial][-1]) if dev.serial in hgst else health_payload(dev, p, tick)
+        payload = hgst_payload(dev, hgst[dev.serial][-1], tick) if dev.serial in hgst else health_payload(dev, p, tick)
         by_host.setdefault(dev.host, []).append(payload)
     return by_host
 

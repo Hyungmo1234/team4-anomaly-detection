@@ -372,7 +372,9 @@ def test_fake_fleet_scenarios():
 
     rising = next(d for d in devs if d.scenario == FF.RISING and d.lag == 0)
     path = [health(rising, p / 20, p) for p in range(21)]
-    assert path[0] < 0.4 and path[-1] == 1.0 and path == sorted(path)      # 천천히, 계속 나빠진다
+    assert path[0] < 0.4 and path[-1] == 1.0                                # 천천히 나빠진다
+    assert all(b >= a - 0.03 for a, b in zip(path, path[1:]))               # 온도 흔들림 말고는 계속 오른다
+    assert len({round(v, 3) for v in path}) >= 12                           # 계단이 아니라 수치가 계속 바뀐다
     assert 0.4 <= health(rising, 0.3) < 0.8                                 # 중간에 주의 구간을 지난다
     watch = next(d for d in devs if d.scenario == FF.WATCH and d.maker == "WD")
     high = next(d for d in devs if d.scenario == FF.HIGH and d.maker == "Seagate")
@@ -449,3 +451,15 @@ def test_same_record_reuses_score_without_rerunning_model(tmp_path, monkeypatch)
     assert len(calls) == 2
     rows = client.get("/readings/PC|Z").json()["readings"]
     assert len(rows) == 4                                      # 기록은 보고마다 그대로 남는다
+
+
+
+def test_sata_rule_score_is_continuous_but_keeps_anchors():
+    """섹터 수·온도에 따라 서서히 바뀌지만, 주의(0.4)·위험(0.8) 기준점은 예전과 같은 자리."""
+    score = lambda **kw: H.health_score({"protocol": "sata", **kw}).score
+    assert score(smart_194_raw=35) < 0.1 and score(smart_194_raw=45) > score(smart_194_raw=35)
+    assert 0.4 <= score(smart_194_raw=56) < 0.6
+    assert 0.6 <= score(smart_197_raw=1) < score(smart_197_raw=10) < score(smart_197_raw=100) < 0.95
+    assert score(smart_5_raw=320, smart_197_raw=48) >= 0.8
+    assert score(smart_197_raw=100, smart_194_raw=50) > score(smart_197_raw=100, smart_194_raw=35)
+    assert score(smart_status="FAILED") == 1.0 and score(smart_197_raw=10_000) <= H.SATA_CAP

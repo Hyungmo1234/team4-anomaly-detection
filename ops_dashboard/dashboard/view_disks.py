@@ -49,7 +49,10 @@ def render(ctx: AppContext) -> None:
     shown_groups = _filter_groups(groups, state, query)
     layout = K.map_layout(view, fleet_n, shown_groups, grouped=grouped)
     minutes = M.fleet_minutes(ctx) if M.is_live(ctx) else None
-    if minutes is not None:
+    recent = M.recent_readings(ctx) if minutes is not None else None
+    if recent is not None:     # 15초 기록 그대로: 보고가 들어오면 다음 새로고침(5초)에 선 끝에 점이 붙는다
+        sparks = M.live_sparklines(ctx, recent, layout.tiles["drive_key"])
+    elif minutes is not None:  # 예전 수집 서버: 1분 단위
         sparks = M.sparklines(minutes, layout.tiles["drive_key"])
     else:
         sparks = K.sparklines(ctx.tiered, layout.tiles["drive_key"], ref)
@@ -67,7 +70,7 @@ def render(ctx: AppContext) -> None:
     if clicked and clicked in valid and clicked != selected:
         st.session_state["disk_selected"] = clicked
         selected = clicked
-    _map_caption(fleet_n, grouped, layout, minute=minutes is not None)
+    _map_caption(fleet_n, grouped, layout, minute=minutes is not None, live_spark=recent is not None)
 
     if selected.startswith(GROUP_PREFIX):
         _group_detail(selected, states, layout.groups)
@@ -96,8 +99,13 @@ def _filter_groups(groups: pd.DataFrame | None, state: str, query: str) -> pd.Da
     return groups[groups["model"].str.lower().str.contains(q, regex=False)] if q else groups
 
 
-def _map_caption(fleet_n: int, grouped: bool, layout: K.MapLayout, minute: bool = False) -> None:
+def _map_caption(fleet_n: int, grouped: bool, layout: K.MapLayout, minute: bool = False,
+                 live_spark: bool = False) -> None:
     notes = ["디스크를 누르면 아래 상세가 그 디스크로 바뀝니다. 마우스를 올리면 모델·점수·최근 보고 시각이 보입니다."]
+    if live_spark:
+        notes.append(f"칸 안의 선은 최근 {M.RECENT_MINUTES}분 위험도(15초마다 한 점, 점선 = 주의·위험 기준)입니다.")
+    elif minute:
+        notes.append(f"칸 안의 선은 최근 {M.SPARK_MINUTES}분 위험도(1분 단위)입니다.")
     if minute:
         notes.append("초록 LED가 깜빡이면 1분 안에 보고가 들어온 디스크입니다.")
     if grouped:

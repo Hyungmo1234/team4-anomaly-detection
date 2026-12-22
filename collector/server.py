@@ -26,6 +26,7 @@ logger = logging.getLogger("collector")
 READINGS_LIMIT = 240      # 15초 × 240 = 1시간
 READINGS_MAX = 20_000
 MINUTES_MAX_HOURS = 24
+RECENT_MAX_MINUTES = 60
 # 화면용 기록 칸 (계산에 쓴 레코드 record_json 같은 큰 칸은 빼고 읽는다)
 READING_FIELDS = ("id", "device_id", "day", "received_at", "collected_at", "risk_score", "tier1", "tier2", "level",
                   "reason", "temperature", "smart_5_raw", "smart_187_raw", "smart_197_raw", "smart_198_raw")
@@ -331,6 +332,20 @@ def create_app(db_path: str | None = None, registry: Registry | None = None) -> 
                   ON r.id = last.id
                 ORDER BY r.id
                 """,
+                (since,),
+            ).fetchall()
+        return {"since": since, "readings": [dict(row) for row in rows]}
+
+    @app.get("/recent")
+    def recent(minutes: float = 10.0) -> dict:
+        """모든 디스크의 최근 minutes분 15초 기록 그대로 (디스크 칸 안의 실시간 추이선용)."""
+        minutes = max(1.0, min(minutes, RECENT_MAX_MINUTES))
+        since = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with connect(path) as conn:
+            init_db(conn)
+            rows = conn.execute(
+                f"SELECT {', '.join(READING_FIELDS)} FROM readings "
+                "WHERE COALESCE(NULLIF(collected_at, ''), received_at) >= ? ORDER BY id",
                 (since,),
             ).fetchall()
         return {"since": since, "readings": [dict(row) for row in rows]}

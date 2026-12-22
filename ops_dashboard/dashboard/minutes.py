@@ -16,7 +16,10 @@ from dashboard import data as D
 from dashboard import live as L
 
 WINDOW = pd.Timedelta(hours=1)     # 1분 그래프가 보여 주는 기간
-SPARK_MINUTES = 15                 # 디스크 지도 타일 안의 작은 선
+SPARK_MINUTES = 15                 # 디스크 지도 타일 안의 작은 선 (1분 단위로 그릴 때)
+RECENT_MINUTES = 10                # 칸 안의 실시간 추이선: 최근 10분 15초 기록 그대로 (40점)
+RECENT_CACHE_SECONDS = 4.0
+_recent_cache: dict = {"key": None, "at": 0.0, "df": None}
 REPORT_SECONDS = 15
 REMOTE_WORKERS = 8
 MINUTE_COLS = ["date", "risk_score", *D.SMART_COLS]
@@ -135,3 +138,41 @@ def sparklines(fleet: pd.DataFrame, keys, minutes: int = SPARK_MINUTES) -> pd.Da
     sub = fleet[fleet["drive_key"].isin(list(keys)) & (fleet["date"] >= cols[0])]
     pivot = sub.pivot_table(index="drive_key", columns="date", values="risk_score", aggfunc="last")
     return pivot.reindex(index=list(keys), columns=cols)
+
+
+# ---------------------------------------------------------------- 칸 안의 실시간 추이선 (15초 기록 그대로)
+
+def now_slot() -> pd.Timestamp:
+    return pd.Timestamp.now(tz=L.KST).tz_localize(None).floor(f"{REPORT_SECONDS}s")
+
+
+def recent_readings(ctx, minutes: float = RECENT_MINUTES) -> pd.DataFrame | None:
+    """모든 디스크의 최근 15초 기록 (device_id 포함). 원격 서버가 예전 버전이면 None."""
+    since = pd.Timestamp.now(tz=L.KST).tz_localize(None) - pd.Timedelta(minutes=minutes)
+    if not ctx.meta.get("remote"):
+        ids = _device_ids(ctx)["device_id"].tolist()
+        return L.read_fleet_readings(L.db_path(), ids, since)
+    url = ctx.meta["db"]
+    c = _recent_cache
+    if c["key"] == (url, minutes) and time.monotonic() - c["at"] < RECENT_CACHE_SECONDS:
+        return c["df"]
+    df = L.fetch_remote_recent(url, minutes)
+    if df is not None and df.empty and c["df"] is not None and c["key"] == (url, minutes):
+        return c["df"]   # 서버가 잠깐 응답하지 않으면 마지막 선을 그대로
+    c.update(key=(url, minutes), at=time.monotonic(), df=df)
+    return df
+
+
+def live_sparklines(ctx, recent: pd.DataFrame, keys, minutes: float = RECENT_MINUTES) -> pd.DataFrame:
+    """디스크(행) × 15초 칸(열) 위험 점수. 보고가 없는 칸은 NaN. 마지막 칸 = 지금."""
+    n = int(minutes * 60 / REPORT_SECONDS)
+    cols = pd.date_range(end=now_slot(), periods=n, freq=f"{REPORT_SECONDS}s")
+    keys = list(keys)
+    if recent is None or recent.empty or "device_id" not in recent.columns:
+        return pd.DataFrame(index=keys, columns=cols, dtype=float)
+    ids = _device_ids(ctx)[["device_id", "drive_key"]]
+    df = recent.merge(ids, on="device_id", how="inner")
+    df = df.assign(slot=df["time"].dt.floor(f"{REPORT_SECONDS}s"))
+    df = df[df["slot"] >= cols[0]]
+    pivot = df.pivot_table(index="drive_key", columns="slot", values="risk_score", aggfunc="last")
+    return pivot.reindex(index=keys, columns=cols)

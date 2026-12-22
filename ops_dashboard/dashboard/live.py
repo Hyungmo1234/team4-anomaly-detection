@@ -303,9 +303,18 @@ def fetch_remote_readings(url: str, device_id: str, since: pd.Timestamp | None =
 
 def fetch_remote_minutes(url: str, hours: float, timeout: float = REMOTE_TIMEOUT) -> pd.DataFrame | None:
     """원격 수집 서버의 GET /minutes (모든 디스크 1분 단위 기록을 한 번에).
-    예전 서버(엔드포인트 없음)거나 실패하면 None → 디스크마다 /readings 로 받는다."""
+    예전 서버(엔드포인트 없음)면 None → 디스크마다 /readings 로 받는다. 그 밖의 실패는 빈 표."""
+    return _fetch_all(f"{url.rstrip('/')}/minutes?hours={hours:g}", timeout)
+
+
+def fetch_remote_recent(url: str, minutes: float, timeout: float = REMOTE_TIMEOUT) -> pd.DataFrame | None:
+    """원격 수집 서버의 GET /recent (모든 디스크의 최근 15초 기록). 예전 서버면 None."""
+    return _fetch_all(f"{url.rstrip('/')}/recent?minutes={minutes:g}", timeout)
+
+
+def _fetch_all(full_url: str, timeout: float) -> pd.DataFrame | None:
     try:
-        req = urllib.request.Request(f"{url.rstrip('/')}/minutes?hours={hours:g}", headers={"Accept": "application/json"})
+        req = urllib.request.Request(full_url, headers={"Accept": "application/json"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             rows = json.loads(resp.read().decode("utf-8")).get("readings")
     except urllib.error.HTTPError as exc:

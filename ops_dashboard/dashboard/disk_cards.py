@@ -22,6 +22,26 @@ STATE_COLORS = {STATE_HIGH: HIGH, STATE_WATCH: WATCH, STATE_NORMAL: NORMAL, STAT
 CSS = """
 :host { display: block; font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
 .wrap { display: flex; flex-direction: column; gap: 14px; padding: 2px 0 6px; }
+.livebar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px;
+           background: linear-gradient(90deg, rgba(34, 197, 94, 0.10), rgba(34, 197, 94, 0.02) 60%);
+           border: 1px solid rgba(34, 197, 94, 0.28); font-size: 12.5px; color: #CBD5E1; font-variant-numeric: tabular-nums; }
+.livebar.late { background: linear-gradient(90deg, rgba(245, 158, 11, 0.12), transparent 60%); border-color: rgba(245, 158, 11, 0.35); }
+.livebar .tag { font-weight: 800; letter-spacing: 0.08em; font-size: 11px; color: #22C55E; display: flex; align-items: center; gap: 6px; }
+.livebar.late .tag { color: #F59E0B; }
+.livebar .beat { width: 8px; height: 8px; border-radius: 50%; background: currentColor; position: relative; }
+.livebar .beat::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid currentColor;
+                        animation: ping 1.4s cubic-bezier(0, 0, 0.2, 1) infinite; }
+@keyframes ping { 0% { transform: scale(0.5); opacity: 0.9; } 80%, 100% { transform: scale(1.8); opacity: 0; } }
+.livebar .strong { color: #F1F5F9; font-weight: 700; }
+.livebar .bars { display: flex; gap: 2px; align-items: flex-end; height: 14px; margin-left: auto; }
+.livebar .bars span { width: 3px; border-radius: 1px; background: rgba(34, 197, 94, 0.75); animation: eq 1s ease-in-out infinite; }
+.livebar.late .bars span { animation: none; background: rgba(148, 163, 184, 0.4); height: 4px !important; }
+@keyframes eq { 0%, 100% { height: 3px; } 50% { height: 14px; } }
+.card.flash { animation: arrive 1.2s ease-out; }
+@keyframes arrive { 0% { box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.65), 0 0 18px rgba(34, 197, 94, 0.45); }
+                    100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
+.spark .now { animation: nowpulse 1.4s ease-in-out infinite; }
+@keyframes nowpulse { 50% { opacity: 0.35; } }
 .rack { background: linear-gradient(180deg, #0F1829 0%, #0C1424 100%); border: 1px solid #1F2A40; border-radius: 14px;
         padding: 10px 12px 12px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03); }
 .sec-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px 2px; }
@@ -29,9 +49,9 @@ CSS = """
 .sec-count { font-size: 12px; color: #94A3B8; }
 .sec-chips { display: flex; gap: 5px; margin-left: 2px; }
 .chip { font-size: 11px; font-weight: 650; padding: 1px 7px; border-radius: 999px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
 .card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
-        background: #111A2C; border: 1px solid #1C273B; border-radius: 10px; padding: 8px 4px 6px;
+        background: #111A2C; border: 1px solid #1C273B; border-radius: 10px; padding: 8px 7px 6px;
         cursor: pointer; font: inherit; color: inherit; min-width: 0;
         transition: transform 120ms ease, border-color 160ms ease, box-shadow 160ms ease, background 160ms ease; }
 .card:hover { transform: translateY(-2px); border-color: #334155; background: #142036;
@@ -51,13 +71,17 @@ CSS = """
 @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.25; } }
 .serial { font-size: 11px; font-weight: 650; color: #CBD5E1; max-width: 100%; padding: 0 2px;
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spark { width: 100%; height: 16px; display: block; margin-top: 2px; }
 .score { font-size: 13px; font-weight: 760; font-variant-numeric: tabular-nums; line-height: 1.1; letter-spacing: -0.01em; }
-@media (prefers-reduced-motion: reduce) { .card, .led.on, .s-high .platter { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .card, .card.flash, .led.on, .s-high .platter, .livebar .beat::after, .livebar .bars span, .spark .now { animation: none; transition: none; }
+}
 """
 
 JS = r"""
 const LIVE_SECONDS = 60;
 const NS = "http://www.w3.org/2000/svg";
+const SEEN = new Map();   // 디스크별 지난 화면의 마지막 보고 시각 → 새 보고가 오면 칸이 번쩍인다
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -109,6 +133,37 @@ function hddIcon(color, group) {
   return [g, led];
 }
 
+// 칸 안의 작은 위험도 추이 (최근 15분, 1분 단위). 높이 = 임계값 기준(0.6 주의, 0.8 위험), 빈 분은 끊는다.
+function spark(values, color) {
+  const g = svg("svg", { viewBox: "0 0 100 20", preserveAspectRatio: "none", class: "spark", "aria-hidden": "true" });
+  const y = (v) => 19 - v * 18;
+  for (const [lvl, c] of [[0.6, "rgba(245, 158, 11, 0.35)"], [0.8, "rgba(239, 68, 68, 0.4)"]]) {
+    g.appendChild(svg("line", { x1: 0, x2: 100, y1: y(lvl), y2: y(lvl), stroke: c, "stroke-width": 1,
+                                "stroke-dasharray": "2 3", "vector-effect": "non-scaling-stroke" }));
+  }
+  if (!values || !values.some((v) => v !== null)) return g;
+  const step = 100 / Math.max(values.length - 1, 1);
+  let line = "", area = "", start = null, last = null;
+  values.forEach((v, i) => {
+    if (v === null) {
+      if (start !== null) area += `L${last},20 L${start},20 Z `;
+      start = null; return;
+    }
+    const x = (i * step).toFixed(1), yy = y(v).toFixed(1);
+    if (start === null) { line += `M${x},${yy} `; area += `M${x},20 L${x},${yy} `; start = x; }
+    else { line += `L${x},${yy} `; area += `L${x},${yy} `; }
+    last = x;
+  });
+  if (start !== null) area += `L${last},20 L${start},20 Z`;
+  g.appendChild(svg("path", { d: area, fill: color, "fill-opacity": 0.22 }));
+  g.appendChild(svg("path", { d: line, fill: "none", stroke: color, "stroke-width": 1.6, "stroke-linejoin": "round",
+                              "vector-effect": "non-scaling-stroke" }));
+  const lastIdx = values.map((v, i) => (v === null ? -1 : i)).filter((i) => i >= 0).pop();
+  g.appendChild(svg("circle", { cx: (lastIdx * step).toFixed(1), cy: y(values[lastIdx]).toFixed(1), r: 2.2, fill: color,
+                                class: lastIdx === values.length - 1 || lastIdx === values.length - 2 ? "now" : "" }));
+  return g;
+}
+
 function card(c, selected, onPick, clocks) {
   const b = el("button", `card s-${c.cls}` + (c.group ? " group" : "") + (c.key === selected ? " sel" : ""));
   b.type = "button";
@@ -120,6 +175,7 @@ function card(c, selected, onPick, clocks) {
   const score = el("div", "score", c.value + (c.unit || ""));
   score.style.color = c.cls === "normal" ? "#E2E8F0" : c.color;
   b.appendChild(score);
+  if (!c.group) b.appendChild(spark(c.spark, c.color));
   const tick = () => {
     const a = ago(c.received);
     const on = !!a && a[0] < LIVE_SECONDS;
@@ -128,6 +184,9 @@ function card(c, selected, onPick, clocks) {
     b.title = c.tip + (a ? `\n${a[1]}` : "");
   };
   clocks.push(tick);
+  const prev = SEEN.get(c.key);
+  if (c.received && prev && prev !== c.received) b.classList.add("flash");
+  if (c.received) SEEN.set(c.key, c.received);
   b.addEventListener("click", () => onPick(c.key, b));
   return b;
 }
@@ -139,6 +198,30 @@ export default function (component) {
   const root = el("div", "wrap");
   parentElement.appendChild(root);
   const clocks = [];
+  const all = ((data && data.sections) || []).flatMap((sec) => sec.cards).filter((c) => c.received);
+  if (all.length) {
+    const bar = el("div", "livebar");
+    const tag = el("span", "tag"); tag.append(el("span", "beat"), el("span", null, "LIVE"));
+    const text = el("span");
+    const bars = el("span", "bars");
+    for (let i = 0; i < 5; i++) { const b = el("span"); b.style.animationDelay = `${i * 0.13}s`; bars.appendChild(b); }
+    bar.append(tag, text, bars);
+    root.appendChild(bar);
+    clocks.push(() => {
+      const times = all.map((c) => Date.parse(c.received)).filter((t) => !isNaN(t));
+      const lastSec = Math.max(0, Math.round((Date.now() - Math.max(...times)) / 1000));
+      const fresh = times.filter((t) => Date.now() - t < LIVE_SECONDS * 1000).length;
+      const late = lastSec >= LIVE_SECONDS;
+      bar.classList.toggle("late", late);
+      tag.lastChild.textContent = late ? "수신 지연" : "LIVE";
+      text.replaceChildren(
+        el("span", null, late ? "마지막 보고 " : "실시간 수신 중 · 마지막 보고 "),
+        el("span", "strong", lastSec < 60 ? `${lastSec}초 전` : `${Math.floor(lastSec / 60)}분 전`),
+        el("span", null, " · 1분 안에 보고한 디스크 "),
+        el("span", "strong", `${fresh} / ${times.length}대`),
+        el("span", null, " · 15초마다 SMART 수신, 5초마다 화면 갱신"));
+    });
+  }
   const onPick = (key, node) => {
     root.querySelectorAll(".card.sel").forEach((n) => { n.classList.remove("sel"); n.setAttribute("aria-pressed", "false"); });
     node.classList.add("sel"); node.setAttribute("aria-pressed", "true");
