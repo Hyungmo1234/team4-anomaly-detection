@@ -62,3 +62,11 @@ def test_collector_stores_outside_columns(tmp_path):
     live_scores.init_scores(conn)   # 예전 DB에 칸 추가
     cols = {r[1] for r in conn.execute("PRAGMA table_info(scores)")}
     assert {"outside_n", "outside_cols", "limits_json"} <= cols
+
+
+def test_detail_table_shows_zero_for_missing_values():
+    row = pd.Series({"manufacturer": "WD", "smart_197_raw": 3})   # 하한 없음, 5번 등은 미수집
+    table = LM.detail_table(LM.row_checks_json(row))
+    assert not table[["현재 값", "하한", "상한"]].isna().any().any()
+    assert (table["하한"] == 0).all()
+    assert table.loc[table["항목"] == "재할당 섹터(5)", "현재 값"].item() == 0

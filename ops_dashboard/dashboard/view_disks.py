@@ -193,7 +193,7 @@ def _limits_section(latest: pd.Series, row: pd.Series) -> None:
 
 def _fmt_num(v) -> str:
     if v is None or (isinstance(v, float) and pd.isna(v)):
-        return "—"
+        return "0"   # 값이 없으면(미수집·경계 없음) 0으로 보여 준다
     v = float(v)
     return f"{v:,.0f}" if v.is_integer() or abs(v) >= 1000 else f"{v:,.1f}"
 
@@ -226,6 +226,8 @@ def _readings_section(ctx: AppContext, key: str, tier1: float, tier2: float) -> 
              [["time", "risk_score", "level", "temperature", "reason", "smart_5_raw", "smart_197_raw"]]
              .rename(columns={"time": "받은 시각", "risk_score": "위험 점수", "level": "등급", "temperature": "온도",
                               "reason": "원인", "smart_5_raw": "SMART 5", "smart_197_raw": "SMART 197"}))
+    numeric = ["위험 점수", "온도", "SMART 5", "SMART 197"]
+    table[numeric] = table[numeric].apply(pd.to_numeric, errors="coerce").fillna(0)   # 값 없음 → 0
     with st.expander(f"기록 표 (최근 {min(len(df), READING_TABLE_ROWS):,}건)"):
         st.dataframe(table, hide_index=True, width="stretch", height=320,
                      column_config={"받은 시각": st.column_config.DatetimeColumn(format="MM-DD HH:mm:ss"),
@@ -251,7 +253,7 @@ def _detail_items(ctx: AppContext, ref, row: pd.Series) -> list[tuple[str, str, 
     alive = "데이터 수신 중" if state != K.STATE_MISSING else f"미수신 (마지막 {row['last_date']:%Y-%m-%d})"
     items = [
         ("가동 상태", alive, S.MUTED if state == K.STATE_MISSING else None),
-        ("가동 시간", f"{hours:,.0f}시간" if pd.notna(hours) else "— (smart_9 없음)", None),
+        ("가동 시간", f"{(hours if pd.notna(hours) else 0):,.0f}시간", None),
         ("위험 점수", f"{row['risk_score']:.4f}", STATE_PILL_COLORS[state]),
         ("연속 경보", f"{row['streak']}일", None),
         ("주요 이상 원인", reason, None),

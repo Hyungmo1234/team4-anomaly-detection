@@ -97,8 +97,9 @@ def detail_table(limits_json: str | None) -> pd.DataFrame:
     df = pd.DataFrame(items)
     order = {CL.OVER: 0, CL.UNDER: 0, CL.INSIDE: 1}
     df = df.assign(_o=df["status"].map(order).fillna(2)).sort_values("_o", kind="stable")
-    return pd.DataFrame({"항목": df["label"], "현재 값": df["value"], "하한": df["low"],
-                         "상한": df["high"], "판정": df["status"]}).reset_index(drop=True)
+    num = {c: pd.to_numeric(df[c], errors="coerce").fillna(0.0) for c in ("value", "low", "high")}   # 값 없음 → 0
+    return pd.DataFrame({"항목": df["label"], "현재 값": num["value"], "하한": num["low"],
+                         "상한": num["high"], "판정": df["status"]}).reset_index(drop=True)
 
 
 def source_text(manufacturer: str, nvme: bool = False) -> str:

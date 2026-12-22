@@ -129,9 +129,18 @@ def fmt_int(v) -> str:
     return f"{int(v):,}"
 
 
+def _or_zero(v) -> float:
+    """None·NaN은 0으로 (화면에 값이 비면 0을 보여 준다)."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return 0.0
+    return 0.0 if v != v else v
+
+
 def fmt_pct(v) -> str:
-    return "—" if v is None else f"{v * 100:.1f}%"
+    return f"{_or_zero(v) * 100:.1f}%"
 
 
 def fmt_num(v, digits: int = 2) -> str:
-    return "—" if v is None else f"{v:,.{digits}f}"
+    return f"{_or_zero(v):,.{digits}f}"
