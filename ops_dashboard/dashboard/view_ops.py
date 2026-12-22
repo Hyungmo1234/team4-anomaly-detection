@@ -121,7 +121,7 @@ def _priority_table(ctx: AppContext, ref, alerts_view: pd.DataFrame) -> str | No
     if shown.empty:
         st.info("조건에 맞는 디스크가 없습니다.")
         return None
-    tier_css = {D.TIER_LABEL[t]: f"background-color:{S.TIER_COLOR[t]};color:white;font-weight:600"
+    tier_css = {D.TIER_LABEL[t]: f"background-color:{S.tint(S.TIER_COLOR[t], 0.18)};color:{S.TIER_COLOR[t]};font-weight:700"
                 for t in (D.TIER_HIGH, D.TIER_WATCH)}
     styled = shown.style.map(lambda v: tier_css.get(v, ""), subset=["등급"])
     event = st.dataframe(

@@ -411,3 +411,41 @@ def test_fake_fleet_loop_restarts_scenario(monkeypatch):
     monkeypatch.setattr(FF.time, "sleep", fake_sleep)
     FF.main(["--seconds", "15", "--minutes", "1", "--loop", "--rest", "0.25"])   # 4회 + 쉬기 1회
     assert seen == [0.0, 0.33, 0.67, 1.0, 1.0, 0.0, 0.33, 0.67, 1.0, 1.0, 0.0]
+
+
+def test_minutes_endpoint_last_report_per_device_minute(tmp_path):
+    """GET /minutes: 모든 디스크, 분마다 마지막 보고 한 건. record_json 같은 큰 칸은 없음."""
+    from datetime import datetime, timedelta, timezone
+
+    client, _ = _client(tmp_path)
+    base = (datetime.now(timezone.utc) - timedelta(minutes=5)).replace(second=0, microsecond=0)
+    for sec in (0, 15, 30, 45, 60):
+        at = (base + timedelta(seconds=sec)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        client.post("/report", json={"hostname": "PC", "agent_version": "1.0", "collected_at": at,
+                                     "devices": [_hdd_payload(0, "A"), _hdd_payload(0, "B")]})
+    old = (base - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    client.post("/report", json={"hostname": "PC", "collected_at": old, "devices": [_hdd_payload(0, "A")]})
+    rows = client.get("/minutes?hours=1").json()["readings"]
+    assert sorted((r["device_id"], r["collected_at"][14:19]) for r in rows) == sorted(
+        (f"PC|{s}", m) for s in ("A", "B") for m in (base.strftime("%M:45"), (base + timedelta(minutes=1)).strftime("%M:00")))
+    assert "record_json" not in rows[0]
+    one = client.get("/readings/PC|A?limit=2").json()["readings"]
+    assert len(one) == 2 and "record_json" not in one[0]
+
+
+def test_same_record_reuses_score_without_rerunning_model(tmp_path, monkeypatch):
+    """같은 디스크가 같은 값을 다시 보내면 모델을 다시 돌리지 않는다 (무료 서버 부하)."""
+    import collector.live_scores as LS
+
+    client, _ = _client(tmp_path)
+    calls = []
+    real = LS.score_history
+    monkeypatch.setattr(LS, "score_history", lambda rows, reg: calls.append(1) or real(rows, reg))
+    body = {"hostname": "PC", "agent_version": "1.0", "devices": [_hdd_payload(0, "Z")]}
+    first = [client.post("/report", json=body).json() for _ in range(3)]
+    assert len(calls) == 1
+    changed = {"hostname": "PC", "agent_version": "1.0", "devices": [_hdd_payload(5, "Z")]}
+    client.post("/report", json=changed)
+    assert len(calls) == 2
+    rows = client.get("/readings/PC|Z").json()["readings"]
+    assert len(rows) == 4                                      # 기록은 보고마다 그대로 남는다

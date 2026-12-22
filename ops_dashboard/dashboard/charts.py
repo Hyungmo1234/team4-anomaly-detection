@@ -9,11 +9,18 @@ from plotly.subplots import make_subplots
 from dashboard.data import SMART_COLS, SMART_LABELS, TIER_HIGH, TIER_LABEL, TIER_WATCH
 from dashboard.style import HIGH, NAVY, TIER_COLOR, WATCH
 
+_AXIS = dict(gridcolor="rgba(148,163,184,0.12)", zerolinecolor="rgba(148,163,184,0.2)", linecolor="rgba(148,163,184,0.25)",
+             tickfont=dict(color="#94A3B8"), title=dict(font=dict(color="#94A3B8")))
+DARK = go.layout.Template(layout=dict(
+    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(color="#CBD5E1"),
+    xaxis=_AXIS, yaxis=_AXIS, colorway=[NAVY, "#A78BFA", "#2DD4BF"]))
 BASE_LAYOUT = dict(
+    template=DARK,
     margin=dict(l=10, r=10, t=30, b=10),
-    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-    font=dict(family="Malgun Gothic, Apple SD Gothic Neo, sans-serif", size=12),
-    hoverlabel=dict(font_size=12),
+    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(color="#CBD5E1")),
+    font=dict(family="Pretendard, Malgun Gothic, Apple SD Gothic Neo, sans-serif", size=12, color="#CBD5E1"),
+    hoverlabel=dict(font_size=12, bgcolor="#0F172A", bordercolor="#334155", font_color="#E2E8F0"),
+    bargap=0.25,
 )
 
 
@@ -104,7 +111,7 @@ def readings_chart(df: pd.DataFrame, tier1: float, tier2: float) -> go.Figure:
                     hovertemplate="%{x|%H:%M:%S}<br>점수 %{y:.4f} · %{customdata[0]}<br>%{customdata[1]}<extra></extra>")
     if df["temperature"].notna().any():
         fig.add_scatter(x=df["time"], y=df["temperature"], mode="lines", name="온도(°C)", secondary_y=True,
-                        line=dict(color="#9AA5B1", width=1.5, dash="dot"),
+                        line=dict(color="#64748B", width=1.5, dash="dot"),
                         hovertemplate="%{x|%H:%M:%S}<br>%{y:.0f}°C<extra></extra>")
     fig.add_hline(y=tier2, line_dash="dash", line_color=HIGH, annotation_text=f"위험 {tier2:.4f}",
                   annotation_position="top right", annotation_font_color=HIGH)

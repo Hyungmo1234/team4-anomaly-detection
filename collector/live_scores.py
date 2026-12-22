@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+from collections import OrderedDict
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
@@ -33,6 +34,7 @@ SCHEMA = [
         grp TEXT, kind TEXT, risk_score REAL, tier1 REAL, tier2 REAL, level TEXT, reason TEXT,
         temperature REAL, {", ".join(f"{c} REAL" for c in SMART_KEEP)}, record_json TEXT NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS idx_readings_device ON readings(device_id, day, id)",
+    "CREATE INDEX IF NOT EXISTS idx_readings_time ON readings(COALESCE(NULLIF(collected_at, ''), received_at))",
     f"""CREATE TABLE IF NOT EXISTS scores (
         device_id TEXT NOT NULL, day TEXT NOT NULL, received_at TEXT NOT NULL,
         hostname TEXT, facility TEXT, source TEXT, grp TEXT, maker TEXT, model TEXT, serial TEXT,
@@ -117,7 +119,8 @@ def store_and_score(conn: sqlite3.Connection, registry: Registry, *, device_id: 
                     hostname: str, facility: str, source: str, received_at: str, collected_at: str = "") -> Score:
     finalize_days(conn, day, device_id)
     compact = compact_record(record)
-    score = score_history([*_history(conn, device_id, day), {**compact, "day": day}], registry)
+    history = _history(conn, device_id, day)
+    score = _cached_score(registry, device_id, day, history, compact)
     common = {
         "device_id": device_id, "day": day, "received_at": received_at, "hostname": hostname,
         "facility": facility, "source": source, "grp": score.group, "kind": score.kind,
@@ -132,6 +135,29 @@ def store_and_score(conn: sqlite3.Connection, registry: Registry, *, device_id: 
                    "nvme_power_on_hours": record.get("nvme_power_on_hours")}
     _insert(conn, "INSERT INTO readings", reading)
     _insert(conn, "INSERT OR REPLACE INTO scores", daily_score)
+    return score
+
+
+SCORE_CACHE_SIZE = 4096
+_score_cache: "OrderedDict[tuple, Score]" = OrderedDict()
+
+
+def _cached_score(registry: Registry, device_id: str, day: str, history: list[dict], compact: dict) -> Score:
+    """같은 디스크·같은 날·같은 이력·같은 레코드면 지난 점수를 그대로 쓴다.
+
+    가상 HGST 장비처럼 15초마다 같은 값을 보내면 모델(피처 98개 + XGBoost)을 매번 다시 돌리지 않는다.
+    무료 서버(CPU 0.1개)에서 보고가 밀려 502가 나던 원인.
+    """
+    last = json.dumps(history[-1], sort_keys=True, ensure_ascii=False, default=str) if history else ""
+    key = (id(registry), device_id, day, len(history), last, json.dumps(compact, sort_keys=True, ensure_ascii=False, default=str))
+    hit = _score_cache.get(key)
+    if hit is not None:
+        _score_cache.move_to_end(key)
+        return hit
+    score = score_history([*history, {**compact, "day": day}], registry)
+    _score_cache[key] = score
+    if len(_score_cache) > SCORE_CACHE_SIZE:
+        _score_cache.popitem(last=False)
     return score
 
 

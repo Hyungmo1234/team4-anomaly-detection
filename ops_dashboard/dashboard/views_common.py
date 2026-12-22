@@ -74,7 +74,7 @@ def header(ctx: AppContext, title: str, back: bool = False) -> None:
                 parts.append(f"가상 장비 {ctx.meta['n_sim']}대")
             if ctx.meta.get("n_replay"):
                 parts.append(f"재생 HDD {ctx.meta['n_replay']}대")
-            src = S.badge("실시간 수집 · " + " · ".join(parts), S.NORMAL)
+            src = S.badge("실시간 수집 · " + " · ".join(parts), S.NORMAL, pulse=True)
             st.markdown(f'<div style="text-align:right">{src}<span class="ops-sub" style="margin-left:0.8rem">'
                         f'마지막 수신 {html.escape(str(ctx.meta.get("last_received") or "—"))}</span></div>',
                         unsafe_allow_html=True)

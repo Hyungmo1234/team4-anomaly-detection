@@ -21,54 +21,54 @@ STATE_COLORS = {STATE_HIGH: HIGH, STATE_WATCH: WATCH, STATE_NORMAL: NORMAL, STAT
 
 CSS = """
 :host { display: block; font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
-.wrap { display: flex; flex-direction: column; gap: 22px; padding: 4px 2px 8px; }
-.sec-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px 2px; }
-.sec-name { font-size: 15px; font-weight: 700; color: #111827; letter-spacing: -0.01em; }
-.sec-count { font-size: 13px; color: #6B7280; }
-.sec-chips { display: flex; gap: 6px; margin-left: 4px; }
-.chip { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 12px; }
-.card { position: relative; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px;
-        padding: 12px 14px 10px; cursor: pointer; text-align: left; font: inherit; color: inherit;
-        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
-        transition: transform 120ms ease, box-shadow 160ms ease, border-color 160ms ease; }
-.card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -8px rgba(16, 24, 40, 0.22); }
-.card:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
-.card.sel { border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18), 0 8px 20px -10px rgba(37, 99, 235, 0.35); }
-.card.s-high { background: linear-gradient(180deg, #FFF5F5 0%, #FFFFFF 70%); border-color: #F6C9C6; }
-.card.s-watch { background: linear-gradient(180deg, #FFF8F0 0%, #FFFFFF 70%); border-color: #F9D9B8; }
-.card.s-missing { background: #F9FAFB; border-style: dashed; }
-.card.group { background: #FAFBFC; border-style: dashed; }
-.top { display: flex; align-items: center; gap: 7px; }
-.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; position: relative; }
-.s-high .dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid currentColor;
-                      opacity: 0; animation: ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
-@keyframes ping { 0% { transform: scale(0.6); opacity: 0.7; } 80%, 100% { transform: scale(1.6); opacity: 0; } }
-.serial { font-size: 13px; font-weight: 700; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.badge { margin-left: auto; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; flex: none; }
-.model { font-size: 11.5px; color: #6B7280; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mid { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 8px; }
-.score { font-size: 22px; font-weight: 750; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
-.score small { font-size: 11px; font-weight: 600; color: #9CA3AF; margin-left: 3px; letter-spacing: 0; }
-.spark { width: 92px; height: 30px; flex: none; }
-.foot { display: flex; align-items: center; gap: 6px; margin-top: 9px; font-size: 11px; color: #6B7280;
-        font-variant-numeric: tabular-nums; }
-.live { width: 6px; height: 6px; border-radius: 50%; background: #D1D5DB; flex: none; }
-.live.on { background: #22C55E; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18); animation: breathe 2s ease-in-out infinite; }
-@keyframes breathe { 50% { box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.06); } }
-.foot .sep { color: #D1D5DB; }
-.flash { animation: flash 900ms ease-out; }
-@keyframes flash { 0% { box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35); } 100% { box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05); } }
-@media (prefers-reduced-motion: reduce) { .card, .flash, .live.on, .s-high .dot::after { animation: none; transition: none; } }
+.wrap { display: flex; flex-direction: column; gap: 14px; padding: 2px 0 6px; }
+.rack { background: linear-gradient(180deg, #0F1829 0%, #0C1424 100%); border: 1px solid #1F2A40; border-radius: 14px;
+        padding: 10px 12px 12px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03); }
+.sec-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px 2px; }
+.sec-name { font-size: 13.5px; font-weight: 700; color: #F1F5F9; letter-spacing: -0.01em; }
+.sec-count { font-size: 12px; color: #94A3B8; }
+.sec-chips { display: flex; gap: 5px; margin-left: 2px; }
+.chip { font-size: 11px; font-weight: 650; padding: 1px 7px; border-radius: 999px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+        background: #111A2C; border: 1px solid #1C273B; border-radius: 10px; padding: 8px 4px 6px;
+        cursor: pointer; font: inherit; color: inherit; min-width: 0;
+        transition: transform 120ms ease, border-color 160ms ease, box-shadow 160ms ease, background 160ms ease; }
+.card:hover { transform: translateY(-2px); border-color: #334155; background: #142036;
+              box-shadow: 0 12px 24px -14px rgba(0, 0, 0, 0.95); }
+.card:focus-visible { outline: 2px solid #3B82F6; outline-offset: 2px; }
+.card.sel { border-color: #3B82F6; background: #13213A; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35); }
+.card.s-high { background: radial-gradient(120% 90% at 50% 0%, rgba(239, 68, 68, 0.20), #111A2C 70%); border-color: rgba(239, 68, 68, 0.45); }
+.card.s-watch { background: radial-gradient(120% 90% at 50% 0%, rgba(245, 158, 11, 0.16), #111A2C 70%); border-color: rgba(245, 158, 11, 0.38); }
+.card.s-missing { opacity: 0.6; border-style: dashed; }
+.card.group { border-style: dashed; border-color: #334155; }
+.hdd { width: 40px; height: 50px; display: block; }
+.s-high .hdd { filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.55)); }
+.s-high .platter { transform-origin: 20px 19px; animation: wobble 2.4s ease-in-out infinite; }
+@keyframes wobble { 50% { opacity: 0.75; } }
+.led { transition: fill 200ms; }
+.led.on { animation: blink 1.1s steps(2, jump-none) infinite; }
+@keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.25; } }
+.serial { font-size: 11px; font-weight: 650; color: #CBD5E1; max-width: 100%; padding: 0 2px;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.score { font-size: 13px; font-weight: 760; font-variant-numeric: tabular-nums; line-height: 1.1; letter-spacing: -0.01em; }
+@media (prefers-reduced-motion: reduce) { .card, .led.on, .s-high .platter { animation: none; transition: none; } }
 """
 
 JS = r"""
 const LIVE_SECONDS = 60;
+const NS = "http://www.w3.org/2000/svg";
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (text !== undefined && text !== null) e.textContent = text;
+  return e;
+}
+
+function svg(tag, attrs) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
   return e;
 }
 
@@ -81,86 +81,53 @@ function ago(iso) {
   return [s, `${Math.floor(s / 86400)}일 전 보고`];
 }
 
-function spark(values, color) {
-  const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 100 30");
-  svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("class", "spark");
-  const y = (v) => 28 - v * 26;
-  for (const [lvl, c] of [[0.6, "#F3C99B"], [0.8, "#F1A7A2"]]) {
-    const line = document.createElementNS(NS, "line");
-    line.setAttribute("x1", "0"); line.setAttribute("x2", "100");
-    line.setAttribute("y1", y(lvl)); line.setAttribute("y2", y(lvl));
-    line.setAttribute("stroke", c); line.setAttribute("stroke-width", "1");
-    line.setAttribute("stroke-dasharray", "3 3"); line.setAttribute("vector-effect", "non-scaling-stroke");
-    svg.appendChild(line);
-  }
-  if (!values || values.length === 0) return svg;
-  const step = 100 / Math.max(values.length - 1, 1);
-  let d = "", area = "", start = null, last = null;
-  values.forEach((v, i) => {
-    if (v === null) {
-      if (start !== null) area += `L${last},30 L${start},30 Z `;
-      start = null; return;
-    }
-    const x = (i * step).toFixed(2), yy = y(v).toFixed(2);
-    if (start === null) { d += `M${x},${yy} `; area += `M${x},30 L${x},${yy} `; start = x; }
-    else { d += `L${x},${yy} `; area += `L${x},${yy} `; }
-    last = x;
-  });
-  if (start !== null) area += `L${last},30 L${start},30 Z`;
-  const fill = document.createElementNS(NS, "path");
-  fill.setAttribute("d", area); fill.setAttribute("fill", color); fill.setAttribute("fill-opacity", "0.10");
-  svg.appendChild(fill);
-  const path = document.createElementNS(NS, "path");
-  path.setAttribute("d", d); path.setAttribute("fill", "none"); path.setAttribute("stroke", color);
-  path.setAttribute("stroke-width", "1.8"); path.setAttribute("stroke-linejoin", "round");
-  path.setAttribute("vector-effect", "non-scaling-stroke");
-  svg.appendChild(path);
-  return svg;
-}
-
 function tint(hex, alpha) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
+// 3.5" 하드디스크 윗면: 몸체, 플래터(원판), 헤드 암, 나사, 상태 LED
+function hddIcon(color, group) {
+  const g = svg("svg", { viewBox: "0 0 40 50", class: "hdd", "aria-hidden": "true" });
+  if (group) {   // 묶음: 뒤에 디스크가 더 있는 모양
+    g.appendChild(svg("rect", { x: 6, y: 1, width: 31, height: 44, rx: 4, fill: "#0F172A", stroke: "#334155", "stroke-width": 1.2 }));
+  }
+  g.appendChild(svg("rect", { x: 2, y: group ? 5 : 1, width: 36, height: group ? 44 : 48, rx: 5,
+                              fill: "#1A2436", stroke: tint(color, 0.85), "stroke-width": 1.4 }));
+  for (const [x, y] of [[5.5, 4.5], [34.5, 4.5], [5.5, 45.5], [34.5, 45.5]]) {
+    g.appendChild(svg("circle", { cx: x, cy: group ? y + (y > 20 ? 0 : 4) : y, r: 1, fill: "#475569" }));
+  }
+  const pl = svg("g", { class: "platter" });
+  pl.appendChild(svg("circle", { cx: 20, cy: 19, r: 13, fill: tint(color, 0.22), stroke: tint(color, 0.9), "stroke-width": 1.2 }));
+  pl.appendChild(svg("circle", { cx: 20, cy: 19, r: 8.5, fill: "none", stroke: tint(color, 0.35), "stroke-width": 0.8 }));
+  pl.appendChild(svg("circle", { cx: 20, cy: 19, r: 2.6, fill: "#0B1220", stroke: tint(color, 0.9), "stroke-width": 1 }));
+  g.appendChild(pl);
+  g.appendChild(svg("path", { d: "M31 41 L23.5 22.5", stroke: "#CBD5E1", "stroke-width": 1.8, "stroke-linecap": "round" }));
+  g.appendChild(svg("circle", { cx: 31, cy: 41, r: 2.6, fill: "#334155", stroke: "#94A3B8", "stroke-width": 0.8 }));
+  const led = svg("circle", { cx: 8, cy: 41.5, r: 1.9, fill: "#334155", class: "led" });
+  g.appendChild(led);
+  return [g, led];
+}
+
 function card(c, selected, onPick, clocks) {
   const b = el("button", `card s-${c.cls}` + (c.group ? " group" : "") + (c.key === selected ? " sel" : ""));
   b.type = "button";
-  b.title = c.tip;
   b.setAttribute("aria-pressed", c.key === selected ? "true" : "false");
-  const top = el("div", "top");
-  const dot = el("span", "dot"); dot.style.background = c.color; dot.style.color = c.color;
-  top.append(dot, el("span", "serial", c.title));
-  const badge = el("span", "badge", c.state);
-  badge.style.color = c.color; badge.style.background = tint(c.color, 0.1);
-  top.appendChild(badge);
-  b.append(top, el("div", "model", c.model));
-  const mid = el("div", "mid");
-  const score = el("div", "score", c.value);
-  score.style.color = c.cls === "normal" ? "#111827" : c.color;
-  if (c.unit) score.appendChild(el("small", null, c.unit));
-  mid.appendChild(score);
-  if (!c.group) mid.appendChild(spark(c.spark, c.color));
-  b.appendChild(mid);
-  const foot = el("div", "foot");
-  if (c.received) {
-    const live = el("span", "live");
-    const when = el("span", null, "");
-    clocks.push(() => {
-      const a = ago(c.received);
-      when.textContent = a ? a[1] : "";
-      live.classList.toggle("on", !!a && a[0] < LIVE_SECONDS);
-    });
-    foot.append(live, when);
-  }
-  (c.facts || []).forEach((f) => {
-    if (foot.childNodes.length) foot.appendChild(el("span", "sep", "·"));
-    foot.appendChild(el("span", null, f));
-  });
-  if (foot.childNodes.length) b.appendChild(foot);
+  b.setAttribute("aria-label", `${c.title} ${c.state} ${c.value}${c.unit || ""}`);
+  const [icon, led] = hddIcon(c.color, c.group);
+  b.appendChild(icon);
+  b.appendChild(el("div", "serial", c.short || c.title));
+  const score = el("div", "score", c.value + (c.unit || ""));
+  score.style.color = c.cls === "normal" ? "#E2E8F0" : c.color;
+  b.appendChild(score);
+  const tick = () => {
+    const a = ago(c.received);
+    const on = !!a && a[0] < LIVE_SECONDS;
+    led.classList.toggle("on", on);
+    led.setAttribute("fill", on ? "#22C55E" : (c.cls === "missing" ? "#475569" : "#334155"));
+    b.title = c.tip + (a ? `\n${a[1]}` : "");
+  };
+  clocks.push(tick);
   b.addEventListener("click", () => onPick(c.key, b));
   return b;
 }
@@ -178,13 +145,13 @@ export default function (component) {
     setTriggerValue("selected", key);
   };
   for (const sec of (data && data.sections) || []) {
-    const box = el("section");
+    const box = el("section", "rack");
     const head = el("div", "sec-head");
     head.append(el("span", "sec-name", sec.maker), el("span", "sec-count", `${sec.count.toLocaleString()}대`));
     const chips = el("span", "sec-chips");
     for (const ch of sec.chips) {
       const chip = el("span", "chip", `${ch.state} ${ch.n}`);
-      chip.style.color = ch.color; chip.style.background = tint(ch.color, 0.1);
+      chip.style.color = ch.color; chip.style.background = tint(ch.color, 0.16);
       chips.appendChild(chip);
     }
     head.appendChild(chips);
@@ -207,6 +174,14 @@ def _num(v) -> float | None:
     return None if v is None or (isinstance(v, float) and math.isnan(v)) or pd.isna(v) else float(v)
 
 
+SIM_PREFIX = "SIM-"
+
+
+def short_serial(serial: str) -> str:
+    """칸이 작아서 시연 장비의 공통 접두어(SIM-)는 뗀다. 나머지 시리얼은 그대로 (길면 화면에서 말줄임)."""
+    return serial[len(SIM_PREFIX):] if serial.startswith(SIM_PREFIX) else serial
+
+
 def _disk_card(r, spark_row: pd.Series | None, received: str | None, minute: bool) -> dict:
     color = STATE_COLORS[r.state]
     spark = [] if spark_row is None else [
@@ -222,17 +197,20 @@ def _disk_card(r, spark_row: pd.Series | None, received: str | None, minute: boo
     hours = _num(r.power_on_hours)
     if hours is not None and not received:
         facts.append(f"가동 {hours:,.0f}h")
-    tip = f"{r.serial_number}\n{r.model}\n{r.state} · 위험 점수 {r.risk_score:.4f}"
+    tip = f"{r.serial_number} · {r.manufacturer}\n{r.model}\n{r.state} · 위험 점수 {r.risk_score:.4f}"
     if hours is not None:
         tip += f"\n가동 {hours:,.0f}시간"
-    tip += f"\n선: {'최근 15분 1분 단위' if minute else '최근 14일'} (점선 = 주의·위험 기준)"
-    return {"key": r.drive_key, "title": r.serial_number, "model": short_model(r.manufacturer, r.model),
+    if r.streak:
+        tip += f"\n연속 경보 {r.streak}일"
+    return {"key": r.drive_key, "title": r.serial_number, "short": short_serial(r.serial_number),
+            "model": short_model(r.manufacturer, r.model),
             "state": r.state, "cls": _STATE_CLASS[r.state], "color": color, "value": value, "unit": unit,
             "spark": spark, "received": received, "facts": facts, "tip": tip, "group": False}
 
 
 def _group_card(g) -> dict:
     return {"key": group_key(g.manufacturer, g.model), "title": short_model(g.manufacturer, g.model),
+            "short": short_model(g.manufacturer, g.model),
             "model": "정상 디스크 묶음", "state": STATE_NORMAL, "cls": "normal", "color": NORMAL,
             "value": f"{int(g.n_normal):,}", "unit": "대", "spark": [], "received": None,
             "facts": ["눌러서 목록 보기"], "tip": f"{g.model}\n정상 {int(g.n_normal):,}대 (묶음)", "group": True}

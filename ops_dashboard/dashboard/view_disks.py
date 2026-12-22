@@ -97,8 +97,9 @@ def _filter_groups(groups: pd.DataFrame | None, state: str, query: str) -> pd.Da
 
 
 def _map_caption(fleet_n: int, grouped: bool, layout: K.MapLayout, minute: bool = False) -> None:
-    span = f"최근 {M.SPARK_MINUTES}분 1분 단위" if minute else f"최근 {K.SPARK_DAYS}일"
-    notes = [f"카드를 누르면 아래 상세가 그 디스크로 바뀝니다. 선은 {span} 위험 점수(점선 = 주의·위험 기준)."]
+    notes = ["디스크를 누르면 아래 상세가 그 디스크로 바뀝니다. 마우스를 올리면 모델·점수·최근 보고 시각이 보입니다."]
+    if minute:
+        notes.append("초록 LED가 깜빡이면 1분 안에 보고가 들어온 디스크입니다.")
     if grouped:
         notes.append(f"모니터링 {fleet_n:,}대 중 정상 디스크는 모델별로 묶었습니다.")
     if layout.hidden:

@@ -8,7 +8,7 @@ import logging
 import os
 import sqlite3
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -25,6 +25,10 @@ from scoring.registry import Registry, load_registry  # noqa: E402
 logger = logging.getLogger("collector")
 READINGS_LIMIT = 240      # 15초 × 240 = 1시간
 READINGS_MAX = 20_000
+MINUTES_MAX_HOURS = 24
+# 화면용 기록 칸 (계산에 쓴 레코드 record_json 같은 큰 칸은 빼고 읽는다)
+READING_FIELDS = ("id", "device_id", "day", "received_at", "collected_at", "risk_score", "tier1", "tier2", "level",
+                  "reason", "temperature", "smart_5_raw", "smart_187_raw", "smart_197_raw", "smart_198_raw")
 
 RAW_COLUMNS = [f"smart_{attr_id}_raw" for attr_id in RAW_IDS]
 NVME_COLUMNS = [
@@ -303,12 +307,33 @@ def create_app(db_path: str | None = None, registry: Registry | None = None) -> 
         limit = max(1, min(limit, READINGS_MAX))
         with connect(path) as conn:
             init_db(conn)
+            cols = ", ".join(READING_FIELDS)
             rows = conn.execute(
-                "SELECT * FROM (SELECT * FROM readings WHERE device_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id",
+                f"SELECT * FROM (SELECT {cols} FROM readings WHERE device_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id",
                 (device_id, limit),
             ).fetchall()
-        return {"device_id": device_id,
-                "readings": [{k: row[k] for k in row.keys() if k != "record_json"} for row in rows]}
+        return {"device_id": device_id, "readings": [dict(row) for row in rows]}
+
+    @app.get("/minutes")
+    def minutes(hours: float = 1.0) -> dict:
+        """모든 디스크의 1분 단위 기록: 최근 hours시간, 디스크·분마다 그 분의 마지막 보고 한 건 (그래프용)."""
+        hours = max(1 / 60, min(hours, MINUTES_MAX_HOURS))
+        since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        cols = ", ".join(f"r.{c}" for c in READING_FIELDS)
+        with connect(path) as conn:
+            init_db(conn)
+            rows = conn.execute(
+                f"""
+                SELECT {cols} FROM readings r
+                JOIN (SELECT MAX(id) AS id FROM readings
+                      WHERE COALESCE(NULLIF(collected_at, ''), received_at) >= ?
+                      GROUP BY device_id, substr(COALESCE(NULLIF(collected_at, ''), received_at), 1, 16)) last
+                  ON r.id = last.id
+                ORDER BY r.id
+                """,
+                (since,),
+            ).fetchall()
+        return {"since": since, "readings": [dict(row) for row in rows]}
 
     @app.get("/devices")
     def devices() -> dict:

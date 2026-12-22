@@ -88,3 +88,38 @@ def test_charts_minute_axis_format():
                                      "smart_197_raw": 0, "smart_198_raw": 0}), 0.4, 0.8)
     assert C.score_history(hist, 0.4, 0.8, minute=True).layout.xaxis.tickformat == "%H:%M"
     assert "%H:%M" in C.smart_history(hist, minute=True).data[0].hovertemplate
+
+
+def test_remote_minutes_uses_one_call_and_falls_back_only_on_404(monkeypatch):
+    import io
+    import json as _json
+    import urllib.error
+
+    calls = []
+    rows = [{"id": 1, "device_id": "PC|S", "received_at": "2026-12-22T06:20:00Z", "collected_at": "2026-12-22T06:20:00Z",
+             "risk_score": 0.5, "smart_5_raw": 0, "smart_187_raw": 0, "smart_197_raw": 0, "smart_198_raw": 0}]
+
+    class _Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def ok(req, timeout):
+        calls.append(req.full_url)
+        return _Resp(_json.dumps({"readings": rows}).encode())
+
+    monkeypatch.setattr(L.urllib.request, "urlopen", ok)
+    df = L.fetch_remote_minutes("https://c.example", 1)
+    assert calls == ["https://c.example/minutes?hours=1"] and list(df["device_id"]) == ["PC|S"]
+
+    def status(code):
+        def fail(req, timeout):
+            raise urllib.error.HTTPError(req.full_url, code, "x", {}, None)
+        return fail
+
+    monkeypatch.setattr(L.urllib.request, "urlopen", status(404))
+    assert L.fetch_remote_minutes("https://c.example", 1) is None          # 예전 서버 → 디스크마다
+    monkeypatch.setattr(L.urllib.request, "urlopen", status(502))
+    assert L.fetch_remote_minutes("https://c.example", 1).empty            # 서버 오류 → 더 부르지 않음

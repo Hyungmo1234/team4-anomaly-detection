@@ -75,17 +75,29 @@ def read_window(ctx, device_ids: list[str], since: pd.Timestamp) -> pd.DataFrame
         return L._readings_frame(pd.DataFrame())
     if not ctx.meta.get("remote"):
         return L.read_fleet_readings(L.db_path(), device_ids, since)
-    key = (ctx.meta["db"], tuple(device_ids), since)
+    url = ctx.meta["db"]
+    key = (url, tuple(device_ids), since)
     if _cache["key"] == key and time.monotonic() - _cache["at"] < CACHE_SECONDS:
         return _cache["df"]
+    hours = max((now_kst() - since) / pd.Timedelta(hours=1), 1 / 60)
+    df = L.fetch_remote_minutes(url, hours)
+    if df is None:   # 예전 서버: 디스크마다 받는다
+        df = _remote_each(url, device_ids, since)
+    else:
+        df = df[df["device_id"].isin(device_ids)] if "device_id" in df.columns else df
+    if df.empty and _cache["df"] is not None and _cache["key"] and _cache["key"][0] == url:
+        return _cache["df"]   # 서버가 잠깐 응답하지 않으면 마지막으로 받은 그래프를 그대로 둔다
+    _cache.update(key=key, at=time.monotonic(), df=df)
+    return df
+
+
+def _remote_each(url: str, device_ids: list[str], since: pd.Timestamp) -> pd.DataFrame:
     limit = int((now_kst() - since) / pd.Timedelta(seconds=REPORT_SECONDS)) + 60
     limit = min(max(limit, 60), L.REMOTE_READINGS_MAX)
     with ThreadPoolExecutor(max_workers=REMOTE_WORKERS) as pool:
-        parts = list(pool.map(lambda d: _remote_one(ctx.meta["db"], d, since, limit), device_ids))
+        parts = list(pool.map(lambda d: _remote_one(url, d, since, limit), device_ids))
     parts = [p for p in parts if not p.empty]
-    df = pd.concat(parts, ignore_index=True) if parts else L._readings_frame(pd.DataFrame())
-    _cache.update(key=key, at=time.monotonic(), df=df)
-    return df
+    return pd.concat(parts, ignore_index=True) if parts else L._readings_frame(pd.DataFrame())
 
 
 def fleet_minutes(ctx, window: pd.Timedelta = WINDOW) -> pd.DataFrame:

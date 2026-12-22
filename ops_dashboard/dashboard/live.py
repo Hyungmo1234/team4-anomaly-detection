@@ -175,6 +175,7 @@ def live_meta(scores: pd.DataFrame, path: Path) -> dict:
 # 화면은 예외 없이 기존 파일(시연) 데이터로 돌아간다.
 
 import time
+import urllib.error
 import urllib.request
 
 REMOTE_TIMEOUT = 5.0          # 초. 콜드스타트(수십 초)를 기다리지 않고 시연 데이터로 넘어간다
@@ -298,3 +299,27 @@ def fetch_remote_readings(url: str, device_id: str, since: pd.Timestamp | None =
         at = at.where(at.fillna("").astype(str).str.len() > 0, df["received_at"])
         df = df[at.astype(str) >= _since_utc(since)]
     return _readings_frame(df.sort_values("id") if "id" in df.columns else df)
+
+
+def fetch_remote_minutes(url: str, hours: float, timeout: float = REMOTE_TIMEOUT) -> pd.DataFrame | None:
+    """원격 수집 서버의 GET /minutes (모든 디스크 1분 단위 기록을 한 번에).
+    예전 서버(엔드포인트 없음)거나 실패하면 None → 디스크마다 /readings 로 받는다."""
+    try:
+        req = urllib.request.Request(f"{url.rstrip('/')}/minutes?hours={hours:g}", headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            rows = json.loads(resp.read().decode("utf-8")).get("readings")
+    except urllib.error.HTTPError as exc:
+        return None if exc.code == 404 else _empty_minutes()   # 404 = 예전 서버, 그 밖의 오류(502 등)는 부하를 더 주지 않게
+    except Exception:
+        return _empty_minutes()
+    if rows is None:
+        return None
+    df = pd.DataFrame(rows)
+    if df.empty or "received_at" not in df.columns:
+        return _empty_minutes()
+    df = df.sort_values("id") if "id" in df.columns else df
+    return _readings_frame(df)
+
+
+def _empty_minutes() -> pd.DataFrame:
+    return _readings_frame(pd.DataFrame()).assign(device_id=pd.Series(dtype=str))
