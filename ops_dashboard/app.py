@@ -2,7 +2,7 @@
 
 실행: streamlit run ops_dashboard/app.py               (파일 모드: data/*.parquet)
       streamlit run ops_dashboard/app.py -- --live     (실시간 모드: 수집 서버 DB, FLEET_DB로 경로 지정)
-화면 2개: OPS-01 관제 화면(기본), OPS-02 전체 디스크 현황(?view=disks, '모니터링 디스크' 카드 아래 버튼).
+화면 2개: OPS-01 관제 화면(기본), OPS-02 실시간 모니터링(?view=disks, '모니터링 디스크' 카드 아래 버튼).
 배포(Streamlit Community Cloud): 저장소 루트 app.py가 이 파일을 실행한다.
 로컬 PC에 smartctl과 수집 엔진이 있으면 떠 있는 동안 SMART를 자동 수집한다 (dashboard/autocollect.py, 클라우드에서는 꺼짐).
 원격 수집 서버: COLLECTOR_URL(환경 변수 또는 Streamlit secrets, Cloud에서는 없으면 Render 기본 주소)이 있으면 그 서버의 /scores 를 읽어 실시간으로 보여 주고,
@@ -112,7 +112,7 @@ def body(live: bool) -> None:
     remote = None if live else remote_context()
     ctx = live_context() if live else (remote or file_context())
     view = current_view()
-    header(ctx, "전체 디스크 현황" if view == VIEW_DISKS else "HDD 이상 탐지 관제", back=view == VIEW_DISKS)
+    header(ctx, "실시간 모니터링" if view == VIEW_DISKS else "HDD 이상 탐지 관제", back=view == VIEW_DISKS)
     collector_status()
     if ctx.tiered.empty:
         if live:

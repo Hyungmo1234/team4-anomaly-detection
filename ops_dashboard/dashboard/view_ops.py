@@ -46,7 +46,7 @@ def _kpis(ctx: AppContext, ref, maker: str, min_streak: int, makers_in_view: lis
     k1, k2, k3, k4 = st.columns(4)
     with k1:
         S.kpi_card("모니터링 디스크", f"{S.fmt_int(sum(weights.values()))}대", " · ".join(makers_in_view))
-        if st.button("전체 디스크 보기 ›", key="go_disks", type="tertiary"):
+        if st.button("실시간 모니터링 ›", key="go_disks", type="tertiary"):
             go_to(VIEW_DISKS)
     with k2:
         S.kpi_card("2티어 고위험", f"{n_high:,}대", "즉시 교체·데이터 이관 권장", S.HIGH, alert=n_high > 0)
