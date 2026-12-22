@@ -1,0 +1,114 @@
+from pathlib import Path
+import json
+import pandas as pd
+import numpy as np
+METRICS=[f'smart_{i}_raw' for i in [5,187,188,197,198,9,194,199,1,3,7,10,12,193,241,242]]
+MIN_N=100  # 모델·컬럼별 최소 관측 장비 수
+
+
+def _bounds(sample):
+    rows=[]
+    for model,g in sample.groupby(level=0):
+        for c in METRICS:
+            v=g[c].dropna()
+            q1,q3=v.quantile([.25,.75])
+            w=q3-q1
+            rows.append([model,c,len(v),q1,q3,w,q1-1.5*w,q3+1.5*w])
+    return pd.DataFrame(rows,columns=['model','metric','N','Q1','Q3','IQR','low','high'])
+
+NAMES={5:'재할당 섹터 수',187:'복구 불가 오류 보고',188:'명령 시간 초과',197:'불량 의심 섹터 수',198:'오프라인 복구 불가 섹터 수',9:'누적 가동시간',194:'장치 내부 온도',199:'인터페이스 CRC 오류 수',1:'읽기 오류율',3:'회전 시작 시간',7:'탐색 오류율',10:'회전 재시도 횟수',12:'전원 작동 횟수',193:'헤드 로드·언로드 횟수',241:'누적 쓰기량',242:'누적 읽기량'}
+LABEL={f'smart_{k}_raw':v for k,v in NAMES.items()}
+
+def inspect_metric(d,b,c):
+    r=b.loc[b.metric.eq(c)].set_index('model').reindex(d.model).reset_index(drop=True)
+    v=d[c].reset_index(drop=True)
+    known=r.N.ge(MIN_N)&r.low.notna()&r.high.notna()
+    state=np.select([v.isna(),~known,v.gt(r.high),v.lt(r.low)],
+                    ['미수집','기준 부족','상한 이탈','하한 이탈'],default='범위 내')
+    gap=np.maximum(v-r.high,r.low-v).clip(lower=0).where(known)
+    group=v.groupby([d.model,d.date]); rank=(group.rank(method='average',pct=True)*100).where(group.transform('count')>1)
+    return pd.DataFrame({'SMART':c,'항목':LABEL.get(c,c),'측정값':v,'하한':r.low.where(known),
+       '상한':r.high.where(known),'판정':state,'이탈량':gap,'IQR':r.IQR.where(known),
+       '동일모델_당일백분위':rank.round(2),'기준표본수':r.N.fillna(0).astype(int)})
+
+def _predict(b,d):
+    d=d.reset_index(drop=True)
+    status=d[['date','model','serial_number']].copy()
+    evaluated=np.zeros(len(d),int)
+    pieces=[]
+    for c in METRICS:
+        m=inspect_metric(d,b,c)
+        evaluated+=m.판정.isin(['상한 이탈','하한 이탈']).to_numpy()|m.판정.eq('범위 내').to_numpy()
+        hit=m.판정.str.endswith('이탈')
+        pieces.append(m.loc[hit])
+    detail=pd.concat(pieces)
+    status['평가항목수']=evaluated
+    messages=(detail.항목+' 이탈').groupby(level=0).agg(' · '.join)
+    status['표시']=messages.reindex(status.index).fillna('범위 내')
+    status.loc[evaluated==0,'표시']='판단 보류'
+    detail=status.loc[detail.index,['date','model','serial_number']].reset_index(drop=True).join(detail.reset_index(drop=True))
+    return status,detail
+
+class SmartIQR:
+    '''제조사 하나의 모델별 IQR 기준. fit은 메모리 내 기준 DataFrame용.'''
+    def __init__(self,brand):
+        self.brand=brand
+        self.bounds=None
+
+    @staticmethod
+    def prepare(data):
+        d=pd.DataFrame([data] if isinstance(data,dict) else data).copy().reset_index(drop=True)
+        keys=['date','model','serial_number']
+        if d.empty or not set(keys)<=set(d) or d[keys].isna().any().any():
+            raise ValueError('date, model, serial_number 값이 필요합니다.')
+        if not set(METRICS).intersection(d.columns):raise ValueError('SMART 원본 컬럼을 확인하세요.')
+        d['date']=pd.to_datetime(d.date,errors='raise').dt.normalize()
+        for key in keys[1:]:
+            d[key]=d[key].astype(str).str.strip()
+            if d[key].eq('').any():raise ValueError('빈 식별자')
+        if d.duplicated(keys).any():raise ValueError('같은 장비와 날짜의 중복 행이 있습니다.')
+        for c in METRICS:
+            v=pd.to_numeric(d[c],errors='coerce').astype(float) if c in d else pd.Series(np.nan,index=d.index)
+            d[c]=v.where(np.isfinite(v)&(v>=0))
+        return d
+
+    def fit(self,reference):
+        d=self.prepare(reference)
+        self.end=str(d.date.max().date())
+        keys=['model','serial_number']
+        if 'failure' in d:
+            f=pd.to_numeric(d.failure,errors='raise')
+            if not f.dropna().isin([0,1]).all():raise ValueError('failure는 0 또는 1')
+            first=d.date.where(f.eq(1)).groupby([d.model,d.serial_number]).transform('min')
+            d=d.loc[first.isna()|d.date.lt(first)].copy()
+        if d.empty:raise ValueError('유효 기준 자료 없음')
+        d['_u']=np.random.default_rng(42).random(len(d))
+        sample=d.loc[d.groupby(keys)['_u'].idxmax()].set_index(keys)
+        self.bounds=_bounds(sample)
+        return self
+
+    def predict(self,data):
+        """Return device summaries and out-of-range SMART readings for this batch."""
+        if self.bounds is None:raise ValueError('fit 또는 load를 먼저 실행하세요.')
+        return _predict(self.bounds,self.prepare(data))
+
+    def save(self,path):
+        Path(path).write_text(json.dumps(self.to_dict(),ensure_ascii=False,allow_nan=False),encoding='utf8')
+
+    def to_dict(self):
+        return dict(version=1,brand=self.brand,end=self.end,minimum=MIN_N,
+                    bounds=self.bounds.astype(object).where(self.bounds.notna(),None).to_dict('records'))
+
+    @classmethod
+    def from_dict(cls,config):
+        if config['version']!=1 or config['minimum']!=MIN_N:raise ValueError('기준 파일 버전 불일치')
+        model=cls(config['brand'])
+        model.end=config['end']
+        model.bounds=pd.DataFrame(config['bounds'])
+        for col in ['N','Q1','Q3','IQR','low','high']:
+            model.bounds[col]=pd.to_numeric(model.bounds[col])
+        return model
+
+    @classmethod
+    def load(cls,path):
+        return cls.from_dict(json.loads(Path(path).read_text(encoding='utf8')))
