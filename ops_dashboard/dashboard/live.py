@@ -112,6 +112,7 @@ def live_meta(scores: pd.DataFrame, path: Path) -> dict:
 
 # ---------------------------------------------------------------- 원격 수집 서버 (Render 등)
 # COLLECTOR_URL(환경 변수 또는 Streamlit secrets)이 있으면 원격 수집 서버의 GET /scores 를 읽어
+# Streamlit Cloud에서는 둘 다 없으면 아래 기본 주소(Render 수집 서버)를 쓴다. COLLECTOR_URL=off 로 끌 수 있다.
 # 위 실시간 변환(to_frames·live_config·live_meta)을 그대로 쓴다.
 # 설정이 없거나, 서버가 잠들어 있거나(무료 플랜 콜드스타트), 오류·빈 응답이면 None을 돌려주고
 # 화면은 예외 없이 기존 파일(시연) 데이터로 돌아간다.
@@ -134,10 +135,35 @@ def _secret(name: str) -> str:
     return str(value).strip() if value else ""
 
 
+# Streamlit Cloud 기본 원격 수집 서버 (Render, 비밀 값이 아니라서 코드에 둔다 → Secrets 설정 없이 연결)
+DEFAULT_COLLECTOR_URL = "https://team4-smart-collector.onrender.com"
+COLLECTOR_OFF = {"off", "0", "false", "no", "none"}   # COLLECTOR_URL=off 처럼 주면 원격 연결을 끈다
+
+
+def _on_streamlit_cloud() -> bool:
+    try:
+        from dashboard import autocollect as AC   # 클라우드 판별은 자동 수집과 같은 기준을 쓴다
+
+        return AC.on_streamlit_cloud()
+    except Exception:
+        return False
+
+
 def collector_url(env: dict | None = None) -> str:
-    """원격 수집 서버 주소. 환경 변수 COLLECTOR_URL → st.secrets["COLLECTOR_URL"] → ""(원격 사용 안 함)."""
+    """원격 수집 서버 주소.
+
+    환경 변수 COLLECTOR_URL → st.secrets["COLLECTOR_URL"] → Streamlit Cloud면 DEFAULT_COLLECTOR_URL → ""(원격 사용 안 함).
+    환경 변수나 secrets에 off/0/false/no/none을 주면 기본 주소도 쓰지 않는다. 로컬에서는 예전처럼 설정이 없으면 "".
+    """
     env = os.environ if env is None else env
-    url = str(env.get("COLLECTOR_URL", "") or "").strip() or _secret("COLLECTOR_URL")
+    from_env = str(env.get("COLLECTOR_URL", "") or "").strip()
+    if from_env.lower() in COLLECTOR_OFF:
+        return ""
+    url = from_env or _secret("COLLECTOR_URL")
+    if url.lower() in COLLECTOR_OFF:
+        return ""
+    if not url and _on_streamlit_cloud():
+        url = DEFAULT_COLLECTOR_URL
     if not url.lower().startswith(("http://", "https://")):
         return ""
     return url.rstrip("/")
