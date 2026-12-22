@@ -111,7 +111,7 @@ Linux에서는 `python3 agent/smart_agent.py --once --url http://192.168.50.162:
 
 ## 실행
 
-Streamlit Community Cloud는 이 저장소 `main`을 배포한다. 메인 파일은 루트 `app.py`, 의존성은 `requirements.txt`다. Advanced settings의 Python은 **3.12**다. Cloud는 `scikit-learn` 1.10을 쓰고, Windows Python 3.11은 같은 파일에서 1.7.2를 받습니다. `runtime.txt`는 `python-3.12`입니다.
+Streamlit Community Cloud는 이 저장소 `main`을 배포한다. 메인 파일은 루트 `app.py`(실무 관제 대시보드 `ops_dashboard/app.py`를 실행), 의존성은 `requirements.txt`다. 예전 여러 페이지 연구용 앱은 `streamlit run legacy_app.py`. Advanced settings의 Python은 **3.12**다. Cloud는 `scikit-learn` 1.10을 쓰고, Windows Python 3.11은 같은 파일에서 1.7.2를 받습니다. `runtime.txt`는 `python-3.12`입니다.
 
 로컬:
 
@@ -129,7 +129,8 @@ streamlit run app.py
 ## 저장소
 
 ```text
-app.py                      Streamlit 진입점
+app.py                      Streamlit 진입점 (ops_dashboard 실무 관제 대시보드)
+legacy_app.py               예전 여러 페이지 연구용 앱
 requirements.txt            Cloud가 설치하는 의존성
 requirements-collector.txt  수집 서버용 fastapi, uvicorn
 runtime.txt                 python-3.12

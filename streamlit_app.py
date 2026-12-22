@@ -1,4 +1,4 @@
-"""이전 실행 경로. 화면은 app.py와 같다."""
+"""이전 실행 경로. 화면은 app.py(실무 관제 대시보드)와 같다."""
 
 import runpy
 from pathlib import Path

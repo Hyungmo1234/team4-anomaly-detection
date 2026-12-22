@@ -8,7 +8,15 @@
   모니터링 대수가 200대 이하면 모든 디스크를 개별 타일로, 넘으면 경보·미수신만 개별 타일이고 정상은 모델별 묶음입니다.
   미수신 = 최근 7일 안에 데이터가 있었는데 기준일에는 없는 디스크. 제조사·기준일 필터는 두 화면이 같은 값을 씁니다.
 
-저장소 루트의 `app.py`(여러 페이지 연구용 앱)와는 별개입니다.
+Streamlit Community Cloud 배포 진입점은 저장소 루트 `app.py`이며, 이 대시보드를 실행합니다
+(예전 여러 페이지 연구용 앱은 루트 `legacy_app.py`). 배포본은 git에 들어 있는 시연용 30대 세트
+(`data/scores.parquet`, `data/fleet_counts.parquet`, `data/meta.json`)로 바로 뜹니다. 파일이 없으면 같은 세트를
+자동 생성하고, 폴더에 쓸 수 없으면 임시 폴더에 만듭니다.
+
+**SMART 자동 수집 (로컬 PC 전용)**: smartctl과 수집 엔진 의존성(`requirements-collector.txt`)이 있는 PC에서 띄우면,
+대시보드가 떠 있는 동안 이 PC 디스크 SMART를 `OPS_AUTOCOLLECT_INTERVAL`초(기본 300)마다 `data/fleet.sqlite`에 쌓고
+머리글 아래에 상태 한 줄을 보여 줍니다(`-- --live`로 띄우면 화면에도 반영). 프로세스당 하나, 락 파일로 여러 프로세스 중복 방지.
+Streamlit Cloud, smartctl 없음, 쓰기 불가, `OPS_AUTOCOLLECT=0` 이면 조용히 꺼지고 표시도 없습니다 (`dashboard/autocollect.py`).
 
 ## 실행
 
@@ -70,17 +78,51 @@ py -3 ops_dashboard/scripts/build_ui_data.py HGST=경로/hgst_q3.parquet Toshiba
 컬럼 이름이 다르면 `--rename y_prob=risk_score`처럼 바꿀 수 있습니다. 한 번이라도 1티어 이상이 된 디스크만 남기고,
 나머지는 날짜·모델별 대수만 집계해서 수 MB로 줄입니다. 샘플로 되돌리려면 `scripts/make_sample_data.py --force`.
 
+## 실시간 모드 (각 PC 보고 → 보고마다 점수)
+
+```
+시연 PC들 (agent/smart_agent.py, 5분마다) ─┐
+재생 에이전트 (agent/replay_hdd.py)        ─┼─POST /report→ 수집 서버(collector, :8000) ─ scores 테이블 → 대시보드 --live
+```
+
+수집 서버가 보고를 받을 때마다 디스크 종류에 맞는 점수 **하나**를 계산해 `data/fleet.sqlite`의 `scores` 테이블에 넣습니다 (디스크·날짜당 1행, 같은 날 다시 오면 덮어씀).
+
+| 디스크 | 점수 | 화면 묶음 | 임계값 (주의 / 고위험) |
+|---|---|---|---|
+| HDD, 학습 모델이 있는 제조사 (지금은 HGST) | 학습 모델 확률. 학습 때와 같은 98개 피처(7·30일 변화량 등)를 일별 기록으로 계산 | 제조사 이름 | `scoring/models.json` (HGST 0.2374 / 0.6305) |
+| SSD/NVMe, 모델이 없는 제조사 HDD (Toshiba·WD·Seagate) | 규칙 기반 건강 점수 (모델 아님): NVMe 경고 플래그·예비 공간·미디어 오류·수명 사용률·온도, SATA는 SMART 5/187/197/198·자가진단 | `건강 점수` | 0.4 / 0.8 |
+
+제조사별 점수를 평균 내지 않습니다. HDD 모델은 SSD 항목을 입력으로 받지 못하고, 제조사마다 점수 눈금(임계값)이 다릅니다. 디스크 상세의 "점수 종류"에 어느 쪽인지 적힙니다.
+팀원 모델 파일이 생기면 `scoring/models.json`에서 그 제조사를 `"status": "ready"`로 바꾸고 `model_path`·`meta_path`(학습 피처 목록이 든 JSON)·`tier1`·`tier2`를 채웁니다.
+
+시연 순서 (중앙 PC, 저장소 루트):
+
+```
+py -3 -m pip install -r requirements-collector.txt
+py -3 collector\server.py --host 0.0.0.0 --port 8000
+py -3 -m streamlit run ops_dashboard/app.py -- --live          (10초마다 새로 고침)
+py -3 agent\replay_hdd.py run --server http://127.0.0.1:8000 --interval 10
+```
+
+- 시연 PC마다: `py -3 agent\smart_agent.py --url http://<중앙 PC IP>:8000 --facility 시연실` (`--once`로 한 번만 보낼 수 있음).
+- 재생 에이전트: Backblaze 2025 Q4 HGST 실제 기록 16대(고장 4대: 모델이 고장 전에 잡은 3대 + 놓친 1대, 정상 12대)를 가상 PC 4대(`REPLAY-01`~`04`)로 보냅니다.
+  처음 30일(피처 준비용)은 바로 보내고, 그다음은 `--interval`초마다 하루씩 40일입니다 (10초면 약 7분). 고장 난 디스크는 고장일 뒤 기록이 없어 "미수신"이 됩니다.
+  화면에서는 재생 중인 마지막 날이 오늘이 되도록 날짜를 옮겨 보여 주고, 원래 날짜는 "점수 종류"에 "재생 기록일"로 남깁니다.
+- 재생 세트는 `data/replay/`에 있습니다. 다시 만들려면 `py -3 agent\replay_hdd.py make` (`data/hgst/2025_Q4_HGST.csv.gz` 필요, 약 1분). 선택 결과와 오프라인 점수는 `replay_meta.json`에 남습니다.
+- 다시 처음부터 시연하려면 수집 서버를 끄고 DB 파일을 지운 뒤(또는 `--db`로 새 파일) 다시 켭니다.
+
 ## 구조
 
 ```
 ops_dashboard/
-├── app.py                  데이터 로드 + 화면 전환 (?view=disks)
+├── app.py                  데이터 로드 + 화면 전환 (?view=disks), -- --live 면 수집 서버 DB
 ├── config/models.json      임계값·모델·검증 수치
 ├── data/                   scores.parquet, fleet_counts.parquet, meta.json
 ├── dashboard/
 │   ├── view_ops.py         OPS-01 관제 화면
 │   ├── view_disks.py       OPS-02 전체 디스크 현황
 │   ├── views_common.py     머리글, 두 화면이 같이 쓰는 필터, 화면 전환
+│   ├── live.py             실시간 모드: 수집 서버 scores 테이블 → 화면 데이터
 │   ├── data.py             로드, 티어·연속 경보·원인·우선순위 계산
 │   ├── disks.py            디스크별 상태(미수신 포함), 개별/묶음 타일 배치
 │   ├── disk_map.py         디스크 맵 그림 (Plotly)

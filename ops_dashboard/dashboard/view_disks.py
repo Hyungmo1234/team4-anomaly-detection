@@ -149,7 +149,7 @@ def _detail_items(ctx: AppContext, ref, row: pd.Series) -> list[tuple[str, str, 
         reason, rank, action = "—", "—", "—"
     hours = row["power_on_hours"]
     alive = "데이터 수신 중" if state != K.STATE_MISSING else f"미수신 (마지막 {row['last_date']:%Y-%m-%d})"
-    return [
+    items = [
         ("가동 상태", alive, S.MUTED if state == K.STATE_MISSING else None),
         ("가동 시간", f"{hours:,.0f}시간" if pd.notna(hours) else "— (smart_9 없음)", None),
         ("위험 점수", f"{row['risk_score']:.4f}", STATE_PILL_COLORS[state]),
@@ -158,6 +158,16 @@ def _detail_items(ctx: AppContext, ref, row: pd.Series) -> list[tuple[str, str, 
         ("권장 조치", action, STATE_PILL_COLORS[state] if state != K.STATE_NORMAL else None),
         ("우선 점검 순위", rank, None),
     ]
+    note = _score_note(ctx, key)
+    return items if note is None else [("점수 종류", note, None), *items]
+
+
+def _score_note(ctx: AppContext, key: str) -> str | None:
+    """실시간 모드에서 이 점수가 모델 점수인지 규칙 점수인지 (수집 서버가 남긴 note)."""
+    if "note" not in ctx.tiered.columns:
+        return None
+    notes = ctx.tiered.loc[ctx.tiered["drive_key"] == key, "note"].dropna()
+    return str(notes.iloc[-1]) if not notes.empty else None
 
 
 def _group_detail(key: str, states: pd.DataFrame, groups: pd.DataFrame) -> None:

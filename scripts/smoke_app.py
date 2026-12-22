@@ -31,7 +31,7 @@ def goto(at: AppTest, url: str) -> AppTest:
 
 
 def main() -> None:
-    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=180).run()
+    at = AppTest.from_file(str(ROOT / "legacy_app.py"), default_timeout=180).run()
     ok = report(at, "hdd overview")
     titles = [item.value for item in at.title]
     assert titles and titles[0] == "SMART 데이터 개요", titles

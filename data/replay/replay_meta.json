@@ -1,0 +1,81 @@
+{
+  "source": "2025_Q4_HGST.csv.gz",
+  "start": "2025-11-11",
+  "end": "2025-12-20",
+  "warmup_from": "2025-10-12",
+  "model": "full13_h30_xgb (XGBoost, 30일 내 고장, 전체 데이터)",
+  "tier1": 0.2374,
+  "tier2": 0.6305,
+  "failed": {
+    "5PHAY0ME": {
+      "peak": 0.9189229607582092,
+      "first_alert": "2025-11-26",
+      "fail_date": "2025-11-30"
+    },
+    "AAHMGJHH": {
+      "peak": 0.3239501416683197,
+      "first_alert": "2025-11-27",
+      "fail_date": "2025-12-18"
+    },
+    "5PJAB9RD": {
+      "peak": 0.46470344066619873,
+      "first_alert": "2025-12-03",
+      "fail_date": "2025-12-05"
+    },
+    "8DJALXEH": {
+      "peak": 0.022241074591875076,
+      "first_alert": null,
+      "fail_date": "2025-12-05"
+    }
+  },
+  "healthy": {
+    "5PHMM1SF": {
+      "peak": 0.0028538161423057318,
+      "first_alert": null
+    },
+    "8HKG5SXH": {
+      "peak": 0.00258770608343184,
+      "first_alert": null
+    },
+    "5PHRN91D": {
+      "peak": 0.005417750217020512,
+      "first_alert": null
+    },
+    "8CGKA71G": {
+      "peak": 0.005436781328171492,
+      "first_alert": null
+    },
+    "8CKS12LL": {
+      "peak": 0.0005031487089581788,
+      "first_alert": null
+    },
+    "8HGSBLMH": {
+      "peak": 0.0022008700761944056,
+      "first_alert": null
+    },
+    "5PHKP3ND": {
+      "peak": 0.016664907336235046,
+      "first_alert": null
+    },
+    "AAHE4TKH": {
+      "peak": 0.43458327651023865,
+      "first_alert": "2025-12-08"
+    },
+    "8CKJ3WNF": {
+      "peak": 0.0015538432635366917,
+      "first_alert": null
+    },
+    "8CGKKHEG": {
+      "peak": 0.0020954429637640715,
+      "first_alert": null
+    },
+    "5PHR40RD": {
+      "peak": 0.005518974736332893,
+      "first_alert": null
+    },
+    "5PHR7JUD": {
+      "peak": 0.006303573027253151,
+      "first_alert": null
+    }
+  }
+}

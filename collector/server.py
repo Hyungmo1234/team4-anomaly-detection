@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import sqlite3
 import sys
@@ -14,7 +15,13 @@ from fastapi import FastAPI, HTTPException
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agent"))
+sys.path.insert(0, str(ROOT))
 from parse_smart import RAW_IDS, normalize_smartctl  # noqa: E402
+
+from collector.live_scores import init_scores, report_day, store_and_score  # noqa: E402
+from scoring.registry import Registry, load_registry  # noqa: E402
+
+logger = logging.getLogger("collector")
 
 RAW_COLUMNS = [f"smart_{attr_id}_raw" for attr_id in RAW_IDS]
 NVME_COLUMNS = [
@@ -55,6 +62,7 @@ TEXT_EXTRA = [
     "host_json",
     "nvme_temperature_sensors",
     "agent_version",
+    "sim_date",
 ]
 
 
@@ -94,6 +102,7 @@ def init_db(conn: sqlite3.Connection) -> None:
         if name not in have:
             conn.execute(f"ALTER TABLE reports ADD COLUMN {name} TEXT")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_reports_device ON reports(device_id, id)")
+    init_scores(conn)
     conn.commit()
 
 
@@ -114,7 +123,8 @@ def _loads(text: str | None, fallback):
     return parsed
 
 
-def insert_report(conn: sqlite3.Connection, hostname: str, facility: str, collected_at: str, record: dict, raw: dict, host: dict | None = None) -> str:
+def insert_report(conn: sqlite3.Connection, hostname: str, facility: str, collected_at: str, record: dict, raw: dict,
+                  host: dict | None = None, sim_date: str = "") -> str:
     host = host or {}
     device_id = device_identity(hostname, record)
     attributes = list((record.get("attributes") or {}).values())
@@ -144,6 +154,7 @@ def insert_report(conn: sqlite3.Connection, hostname: str, facility: str, collec
         "error_log_count": record.get("error_log_count"),
         "self_test_count": record.get("self_test_count"),
         "host_uptime_sec": host.get("uptime_sec"),
+        "sim_date": sim_date,
     }
     for name in RAW_COLUMNS + NVME_COLUMNS + [item for item in REAL_EXTRA if item not in values]:
         values[name] = record.get(name)
@@ -184,10 +195,16 @@ def default_db_path() -> str:
     return os.environ.get("FLEET_DB", str(ROOT / "data" / "fleet.sqlite"))
 
 
-def create_app(db_path: str | None = None) -> FastAPI:
+def create_app(db_path: str | None = None, registry: Registry | None = None) -> FastAPI:
     path = db_path or default_db_path()
     app = FastAPI(title="HDD SMART collector")
     app.state.db_path = path
+    app.state.registry = registry
+
+    def get_registry() -> Registry:
+        if app.state.registry is None:
+            app.state.registry = load_registry()
+        return app.state.registry
     with connect(path) as conn:
         init_db(conn)
 
@@ -209,7 +226,9 @@ def create_app(db_path: str | None = None) -> FastAPI:
         if body.get("agent_version"):
             host = dict(host)
             host.setdefault("agent_version", str(body.get("agent_version")))
-        stored = []
+        day = report_day(str(body.get("sim_date") or ""), collected_at)
+        sim_date = day if body.get("sim_date") and day == str(body.get("sim_date")).strip() else ""
+        stored, scored, score_errors = [], [], []
         with connect(path) as conn:
             init_db(conn)
             parsed = []
@@ -231,9 +250,34 @@ def create_app(db_path: str | None = None) -> FastAPI:
                 }
                 stored.append(insert_report(conn, hostname, facility, collected_at, heartbeat, {}, host))
             for record, device in parsed:
-                stored.append(insert_report(conn, hostname, facility, collected_at, record, device, host))
+                device_id = insert_report(conn, hostname, facility, collected_at, record, device, host, sim_date)
+                stored.append(device_id)
+                try:
+                    score = store_and_score(conn, get_registry(), device_id=device_id, day=day, record=record,
+                                            hostname=hostname, facility=facility,
+                                            source="replay" if sim_date else "real", received_at=utc_now())
+                except Exception as exc:  # 점수 실패가 보고 저장을 막지 않게 한다. 원인은 로그와 응답에 남긴다.
+                    logger.exception("점수 계산 실패: %s", device_id)
+                    score_errors.append({"device_id": device_id, "error": f"{type(exc).__name__}: {exc}"})
+                    continue
+                scored.append({"device_id": device_id, "day": day, "kind": score.kind, "group": score.group,
+                               "risk_score": score.risk_score})
             conn.commit()
-        return {"stored": len(stored), "device_ids": stored}
+        return {"stored": len(stored), "device_ids": stored, "scores": scored, "score_errors": score_errors}
+
+    @app.get("/scores")
+    def scores() -> dict:
+        with connect(path) as conn:
+            init_db(conn)
+            rows = conn.execute(
+                """
+                SELECT s.* FROM scores s
+                JOIN (SELECT device_id, MAX(day) AS day FROM scores GROUP BY device_id) latest
+                  ON s.device_id = latest.device_id AND s.day = latest.day
+                ORDER BY s.grp, s.hostname, s.device_id
+                """
+            ).fetchall()
+        return {"scores": [dict(row) for row in rows]}
 
     @app.get("/devices")
     def devices() -> dict:
@@ -276,7 +320,10 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=int(os.environ.get("FLEET_PORT", "8000")))
     parser.add_argument("--db", default=default_db_path())
     args = parser.parse_args()
-    uvicorn.run(create_app(args.db), host=args.host, port=args.port)
+    registry = load_registry()
+    for spec in registry.models.values():   # 첫 보고가 모델 로드(수 초)를 기다리지 않게 미리 읽는다
+        spec._model = spec.loader()
+    uvicorn.run(create_app(args.db, registry=registry), host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

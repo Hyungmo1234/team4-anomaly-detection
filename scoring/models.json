@@ -1,0 +1,44 @@
+{
+  "_comment": "실시간 점수용 모델 목록. 팀원 모델 파일이 생기면 status를 ready로 바꾸고 경로·임계값을 채운다. 경로는 저장소 루트 기준.",
+  "health": {
+    "tier1": 0.4,
+    "tier2": 0.8
+  },
+  "makers": {
+    "HGST": {
+      "status": "ready",
+      "name": "full13_h30_xgb (XGBoost, 30일 내 고장, 전체 데이터)",
+      "model_path": "experiments/undersampling_hgst/models/full13_h30_xgb.joblib",
+      "meta_path": "experiments/undersampling_hgst/models/full13_h30_xgb.json",
+      "tier1": 0.2374,
+      "tier2": 0.6305,
+      "threshold_source": "results/full_boost_all.csv: tier1 = 2025 Q4 디스크 재현율 70% 지점(FA 7.86/1k), tier2 = 학습 holdout 70% 지점(Q4 재현율 41%, FA 1.18/1k)",
+      "test_period": "2025 Q4",
+      "metrics": {
+        "tier1": {
+          "drive_recall": 0.701,
+          "drive_precision": 0.1094,
+          "fa_per_1k": 7.86,
+          "lead_time_days": 18.0
+        },
+        "tier2": {
+          "drive_recall": 0.4124,
+          "fa_per_1k": 1.18
+        },
+        "pr_auc": 0.0698
+      }
+    },
+    "Toshiba": {
+      "status": "pending",
+      "note": "팀원 모델(Ens_A3_Prob2) 파일 대기"
+    },
+    "WD": {
+      "status": "pending",
+      "note": "2단계 테스트 진행 중"
+    },
+    "Seagate": {
+      "status": "pending",
+      "note": "모델 없음"
+    }
+  }
+}

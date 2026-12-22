@@ -1,5 +1,11 @@
-# 서빙 데이터: 없으면 앱이 샘플을 자동 생성한다.
-# 실제 예측 결과를 저장소에 올릴 때는 git add -f ops_dashboard/data/... 로 추가한다.
-data/
+# 서빙 데이터: 기본은 git 제외. 단, 배포(Streamlit Cloud)에서 바로 뜨도록 경량 시연 세트 3개 파일은 추적한다.
+# 파일이 없으면 앱이 샘플을 자동 생성한다 (쓸 수 없는 환경이면 임시 폴더에).
+# 실제 예측 결과로 바꿔 올릴 때는 같은 이름으로 덮어쓰고 git add 한다.
+data/*
+!data/scores.parquet
+!data/fleet_counts.parquet
+!data/meta.json
 __pycache__/
 .pytest_cache/
+.venv/
+*.egg-info/

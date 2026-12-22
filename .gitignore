@@ -9,6 +9,7 @@ data/raw/
 data/generated/
 data/fleet.sqlite
 data/fleet.sqlite-*
+data/.ops_autocollect.lock
 agent/buffer.jsonl
 agent/agent_config.json
 *.zip

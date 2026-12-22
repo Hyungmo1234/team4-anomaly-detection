@@ -1,3 +1,9 @@
 fastapi==0.128.0
 uvicorn==0.38.0
 httpx==0.28.1
+# 보고마다 위험 점수 계산 (scoring/). 버전은 HGST 모델 파일을 만든 환경과 같게 둔다.
+pandas==3.1.0
+numpy==2.1.3
+scikit-learn==1.9.1
+xgboost==3.2.0
+joblib==1.6.0

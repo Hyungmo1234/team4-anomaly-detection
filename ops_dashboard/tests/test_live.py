@@ -1,0 +1,75 @@
+"""실시간 모드 변환(dashboard/live.py): 수집 서버 scores 테이블 → 화면 데이터."""
+
+import sqlite3
+
+import pandas as pd
+import pytest
+
+from dashboard import data as D
+from dashboard import live as L
+
+TODAY = pd.Timestamp("2026-12-22")
+
+
+def _row(**kw):
+    base = {"device_id": "PC|S", "day": "2026-12-22", "received_at": "2026-12-22T00:00:00Z", "hostname": "PC",
+            "facility": "", "source": "real", "grp": "건강 점수", "maker": None, "model": "NVMe X", "serial": "S",
+            "kind": "health", "risk_score": 0.1, "tier1": 0.4, "tier2": 0.8, "reason": "이상 없음",
+            "note": "SSD/NVMe", "nvme_power_on_hours": 600.0, "smart_5_raw": None, "smart_187_raw": None,
+            "smart_197_raw": None, "smart_198_raw": None, "smart_9_raw": None}
+    return {**base, **kw}
+
+
+def _raw():
+    rows = [_row()]
+    for day, score in (("2025-12-19", 0.1), ("2025-12-20", 0.7)):
+        rows.append(_row(device_id="R|H1", day=day, source="replay", grp="HGST", maker="HGST", model="HGST HUH",
+                         serial="H1", kind="model", risk_score=score, tier1=0.24, tier2=0.63, note="HGST 학습 모델",
+                         smart_9_raw=5000.0, received_at=f"2026-12-22T00:0{len(rows)}:00Z"))
+    return pd.DataFrame(rows)
+
+
+def test_replay_days_end_today_and_keep_original_date_in_note():
+    scores, _ = L.to_frames(_raw(), TODAY)
+    replay = scores[scores["source"] == "replay"].sort_values("date")
+    assert list(replay["date"]) == [pd.Timestamp("2026-12-21"), TODAY]
+    assert replay["note"].iloc[-1].endswith("재생 기록일 2025-12-20")
+
+
+def test_frames_fit_dashboard_schema_and_tiers():
+    scores, fleet = L.to_frames(_raw(), TODAY)
+    assert set(D.REQUIRED_SCORE_COLS) <= set(scores.columns)
+    assert scores.loc[scores["source"] == "real", "smart_9_raw"].iloc[0] == 600   # NVMe 가동 시간
+    config = L.live_config(scores, TODAY)
+    assert config["manufacturers"]["HGST"]["tier1"] == pytest.approx(0.24)
+    assert config["manufacturers"]["건강 점수"]["tier2"] == pytest.approx(0.8)
+    assert config["manufacturers"]["Toshiba"]["status"] == "pending"
+    tiered = D.assign_tiers(scores, config)
+    today = tiered[tiered["date"] == TODAY].set_index("manufacturer")["tier"]
+    assert today["HGST"] == D.TIER_HIGH and today["건강 점수"] == D.TIER_NONE
+    assert fleet.loc[fleet["date"] == TODAY, "n_drives"].sum() == 2
+
+
+def test_missing_db_or_table_is_empty(tmp_path):
+    assert L.read_scores(tmp_path / "none.sqlite").empty
+    path = tmp_path / "empty.sqlite"
+    sqlite3.connect(path).close()
+    assert L.read_scores(path).empty
+    assert L.to_frames(pd.DataFrame(), TODAY)[0].empty
+
+
+def test_meta_counts_real_and_replay():
+    scores, _ = L.to_frames(_raw(), TODAY)
+    meta = L.live_meta(scores, L.DEFAULT_DB)
+    assert (meta["n_real"], meta["n_replay"]) == (1, 1) and meta["last_received"]
+
+
+def test_live_flag():
+    assert L.live_requested(["app.py", "--live"]) and not L.live_requested(["app.py"])
+
+
+def test_broken_day_row_is_dropped():
+    raw = _raw()
+    raw.loc[len(raw)] = {**_row(device_id="X|Y", serial="Y"), "day": "2025-13-45"}
+    scores, _ = L.to_frames(raw, TODAY)
+    assert "Y" not in set(scores["serial_number"])

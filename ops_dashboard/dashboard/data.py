@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -102,13 +103,27 @@ def load_fleet(path: Path = FLEET_PATH) -> pd.DataFrame:
     return df
 
 
-def ensure_data(config: dict, data_dir: Path = DATA_DIR) -> None:
-    """서빙 파일이 없으면 같은 스키마의 샘플 데이터를 만든다."""
-    if (data_dir / SCORES_PATH.name).exists() and (data_dir / FLEET_PATH.name).exists():
-        return
-    from dashboard.sample import generate
+def _has_data(data_dir: Path) -> bool:
+    return (data_dir / SCORES_PATH.name).exists() and (data_dir / FLEET_PATH.name).exists()
 
-    generate(config, data_dir)
+
+def ensure_data(config: dict, data_dir: Path = DATA_DIR) -> Path:
+    """서빙 파일이 있는 폴더를 돌려준다. 없으면 같은 스키마의 시연용 샘플(30대, 0.1초)을 만든다.
+
+    data_dir에 쓸 수 없으면(읽기 전용 배포 환경 등) 임시 폴더에 샘플을 만들어 그 폴더를 돌려준다.
+    """
+    if _has_data(data_dir):
+        return data_dir
+    from dashboard.sample import generate_demo as generate
+
+    try:
+        generate(config, data_dir)
+        return data_dir
+    except OSError:
+        fallback = Path(tempfile.gettempdir()) / "ops_dashboard_data"
+        if not _has_data(fallback):
+            generate(config, fallback)
+        return fallback
 
 
 # ---------------------------------------------------------------- 판정

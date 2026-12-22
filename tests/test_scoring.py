@@ -1,0 +1,235 @@
+"""실시간 점수 계산(scoring/) 테스트: 피처가 학습 코드와 같게 계산되는지, 디스크 종류별로 맞는 점수를 고르는지."""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from scoring import features as F
+from scoring import health as H
+from scoring import registry as R
+from scoring.score import score_history
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _daily(n=40, serial="S1", start="2025-10-01", seed=0):
+    rng = np.random.default_rng(seed)
+    df = pd.DataFrame({"date": pd.date_range(start, periods=n), "serial_number": serial})
+    df["smart_5_raw"] = np.cumsum(rng.poisson(0.3, n)).astype(float)
+    df["smart_197_raw"] = np.where(np.arange(n) > 25, np.arange(n) - 25, 0).astype(float)
+    df["smart_9_raw"] = 1000 + 24 * np.arange(n, dtype=float)
+    df.loc[3, "smart_5_raw"] = np.nan  # 결측도 학습 코드와 같게 다뤄야 한다
+    df["smart_1_normalized"] = 100.0
+    return df
+
+
+def test_derived_features_match_training_code():
+    sys.path.insert(0, str(ROOT / "experiments" / "undersampling_hgst"))
+    import common  # 학습에 쓴 피처 생성 코드
+
+    df = pd.concat([_daily(serial="A"), _daily(serial="B", seed=1)], ignore_index=True)
+    expected, names = common.add_extended_features(df.copy())
+    wanted = [n for n in names if n.startswith(("smart_5_raw", "smart_197_raw", "smart_9_raw"))]
+    for serial in ("A", "B"):
+        mine = F.build_features(df[df["serial_number"] == serial].reset_index(drop=True), wanted)
+        theirs = expected[expected["serial_number"] == serial][wanted].reset_index(drop=True)
+        pd.testing.assert_frame_equal(mine, theirs.astype("float32"), check_dtype=False)
+
+
+def test_missing_base_columns_become_nan():
+    out = F.build_features(_daily(n=5), ["smart_1_normalized", "smart_242_raw", "smart_242_raw_d7"])
+    assert out["smart_1_normalized"].eq(100).all()
+    assert out["smart_242_raw"].isna().all() and out["smart_242_raw_d7"].isna().all()
+
+
+def test_flatten_attributes_to_backblaze_columns():
+    attrs = [{"id": 5, "normalized": 100, "raw": 3}, {"id": 9, "normalized": 98, "raw": 1234}]
+    row = F.flatten_attributes(attrs)
+    assert row == {"smart_5_normalized": 100, "smart_5_raw": 3, "smart_9_normalized": 98, "smart_9_raw": 1234}
+
+
+@pytest.mark.parametrize("model, maker", [
+    ("HGST HUH721212ALN604", "HGST"), ("HUH728080ALE600", "HGST"), ("TOSHIBA MG07ACA14TA", "Toshiba"),
+    ("MG08ACA16TEY", "Toshiba"), ("WDC WUH721816ALE6L4", "WD"), ("ST16000NM001G", "Seagate"),
+    ("Samsung SSD 980 PRO 1TB", None), ("", None),
+])
+def test_maker_from_model_name(model, maker):
+    assert R.maker_of(model) == maker
+
+
+def test_ssd_detection():
+    assert R.is_ssd({"protocol": "nvme"})
+    assert R.is_ssd({"protocol": "sata", "rotation_rate": 0})
+    assert R.is_ssd({"protocol": "sata", "media_kind": "SSD"})
+    assert not R.is_ssd({"protocol": "sata", "rotation_rate": 7200})
+
+
+def test_nvme_health_score_reasons():
+    ok = H.health_score({"protocol": "nvme", "nvme_available_spare": 100, "nvme_available_spare_threshold": 10,
+                         "nvme_percentage_used": 3, "nvme_media_errors": 0, "nvme_temperature": 40,
+                         "nvme_critical_warning": 0})
+    assert ok.score < 0.1 and ok.reason == "이상 없음"
+    worn = H.health_score({"protocol": "nvme", "nvme_percentage_used": 100})
+    assert worn.score >= 0.8 and "수명" in worn.reason
+    errors = H.health_score({"protocol": "nvme", "nvme_media_errors": 4})
+    assert errors.score >= 0.8 and "미디어 오류" in errors.reason
+    spare = H.health_score({"protocol": "nvme", "nvme_available_spare": 8, "nvme_available_spare_threshold": 10})
+    assert spare.score == 1.0
+    assert H.health_score({"protocol": "nvme", "nvme_critical_warning": 4}).score == 1.0
+
+
+def test_sata_rule_score():
+    assert H.health_score({"protocol": "sata", "smart_197_raw": 8}).score >= 0.6
+    assert H.health_score({"protocol": "sata", "smart_status": "FAILED"}).score == 1.0
+    assert H.health_score({"protocol": "sata", "smart_5_raw": 0, "smart_194_raw": 35}).score < 0.1
+
+
+class _FakeModel:
+    """마지막 행의 smart_197_raw가 클수록 위험한 가짜 모델."""
+
+    def predict_proba(self, X):
+        p = np.clip(np.nan_to_num(X[:, 0]) / 10, 0, 1)
+        return np.column_stack([1 - p, p])
+
+
+def _registry(tmp_path):
+    return R.Registry(models={"HGST": R.ModelSpec(maker="HGST", name="fake", features=["smart_197_raw"],
+                                                  tier1=0.3, tier2=0.6, loader=lambda: _FakeModel())},
+                      pending={"Toshiba": "팀원 모델 파일 대기"}, health_tier1=0.4, health_tier2=0.8)
+
+
+def test_hdd_with_model_gets_model_score(tmp_path):
+    hist = [{"day": f"2025-10-{d:02d}", "model": "HGST HUH721212ALN604", "protocol": "sata",
+             "rotation_rate": 7200, "attributes": [{"id": 197, "normalized": 100, "raw": d}]} for d in range(1, 8)]
+    s = score_history(hist, _registry(tmp_path))
+    assert s.kind == "model" and s.group == "HGST" and s.risk_score == pytest.approx(0.7)
+    assert (s.tier1, s.tier2) == (0.3, 0.6)
+
+
+def test_ssd_and_unknown_hdd_get_health_score(tmp_path):
+    reg = _registry(tmp_path)
+    ssd = score_history([{"day": "2026-12-22", "model": "Samsung SSD", "protocol": "nvme",
+                          "nvme_percentage_used": 2}], reg)
+    assert ssd.kind == "health" and ssd.group == R.HEALTH_GROUP and "모델 대상 아님" in ssd.note
+    tosh = score_history([{"day": "2026-12-22", "model": "TOSHIBA MG07ACA14TA", "protocol": "sata",
+                           "rotation_rate": 7200, "smart_197_raw": 0}], reg)
+    assert tosh.kind == "health" and "모델 파일" in tosh.note
+    assert (ssd.tier1, ssd.tier2) == (0.4, 0.8)
+
+
+def test_real_registry_has_hgst_model():
+    reg = R.load_registry()
+    assert "HGST" in reg.models
+    spec = reg.models["HGST"]
+    assert len(spec.features) == 98 and spec.tier1 < spec.tier2
+    assert set(reg.pending) >= {"Toshiba", "WD", "Seagate"}
+
+
+# ---------------------------------------------------------------- 수집 서버 연동
+
+def _hdd_payload(raw197: int, serial="HG-1"):
+    return {"device": {"name": "/dev/sdb", "type": "sat", "protocol": "ATA"}, "model_name": "HGST HUH721212ALN604",
+            "serial_number": serial, "rotation_rate": 7200, "smart_status": {"passed": True},
+            "ata_smart_attributes": {"table": [{"id": 197, "value": 100, "raw": {"value": raw197}},
+                                               {"id": 9, "value": 98, "raw": {"value": 1000}}]}}
+
+
+def _nvme_payload():
+    return {"device": {"name": "/dev/nvme0", "type": "nvme", "protocol": "NVMe"}, "model_name": "Test NVMe 512GB",
+            "serial_number": "NV-1", "nvme_smart_health_information_log": {
+                "critical_warning": 0, "temperature": 45, "available_spare": 100, "available_spare_threshold": 10,
+                "percentage_used": 70, "media_errors": 0, "power_on_hours": 900}}
+
+
+def test_collector_scores_each_report(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from collector.server import create_app
+
+    client = TestClient(create_app(str(tmp_path / "f.sqlite"), registry=_registry(tmp_path)))
+    for day in range(1, 6):   # 재생: 하루씩 sim_date를 붙여 보낸다
+        res = client.post("/report", json={"hostname": "REPLAY-01", "sim_date": f"2025-11-0{day}",
+                                           "devices": [_hdd_payload(day)]}).json()
+        assert res["score_errors"] == [] and res["scores"][0]["kind"] == "model"
+    real = client.post("/report", json={"hostname": "LAPTOP-1", "devices": [_nvme_payload()]}).json()
+    assert real["scores"][0]["group"] == R.HEALTH_GROUP
+
+    latest = {row["hostname"]: row for row in client.get("/scores").json()["scores"]}
+    assert latest["REPLAY-01"]["day"] == "2025-11-05" and latest["REPLAY-01"]["risk_score"] == pytest.approx(0.5)
+    assert latest["REPLAY-01"]["source"] == "replay" and latest["LAPTOP-1"]["source"] == "real"
+    assert "수명 사용률 70%" in latest["LAPTOP-1"]["reason"]
+
+
+def test_same_day_reports_keep_one_score_row(tmp_path):
+    import sqlite3
+
+    from fastapi.testclient import TestClient
+
+    from collector.server import create_app
+
+    db = tmp_path / "f.sqlite"
+    client = TestClient(create_app(str(db), registry=_registry(tmp_path)))
+    for raw in (1, 2, 9):
+        client.post("/report", json={"hostname": "PC", "collected_at": "2026-12-22T01:00:00Z", "devices": [_hdd_payload(raw)]})
+    rows = sqlite3.connect(db).execute("SELECT day, risk_score FROM scores").fetchall()
+    assert rows == [("2026-12-22", pytest.approx(0.9))]
+
+
+def test_score_failure_still_stores_report(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from collector.server import create_app
+
+    reg = _registry(tmp_path)
+    reg.models["HGST"].loader = lambda: (_ for _ in ()).throw(OSError("모델 파일 손상"))
+    client = TestClient(create_app(str(tmp_path / "f.sqlite"), registry=reg))
+    res = client.post("/report", json={"hostname": "PC", "devices": [_hdd_payload(1)]}).json()
+    assert res["stored"] == 1 and "모델 파일 손상" in res["score_errors"][0]["error"]
+
+
+# ---------------------------------------------------------------- 리뷰 회귀 테스트
+
+def test_ever_feature_uses_whole_history(tmp_path):
+    """_ever는 첫 기록부터 본다: 40일이 넘어도 1일째 값이 남아야 한다."""
+    import sqlite3
+
+    from collector.live_scores import _history, init_scores
+
+    conn = sqlite3.connect(tmp_path / "f.sqlite")
+    init_scores(conn)
+    for d in range(70):
+        day = (pd.Timestamp("2025-10-01") + pd.Timedelta(days=d)).date().isoformat()
+        rec = {"model": "HGST X", "protocol": "sata", "smart_197_raw": 5 if d == 0 else 0}
+        conn.execute("INSERT INTO daily VALUES ('D', ?, ?)", (day, __import__("json").dumps(rec)))
+    hist = _history(conn, "D", "2025-12-09")
+    assert len(hist) == 70
+    feats = F.build_features(pd.DataFrame(hist), ["smart_197_raw_ever"])
+    assert feats["smart_197_raw_ever"].iloc[-1] == 1
+
+
+def test_late_report_is_scored_without_future_rows(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from collector.server import create_app
+
+    client = TestClient(create_app(str(tmp_path / "f.sqlite"), registry=_registry(tmp_path)))
+    client.post("/report", json={"hostname": "R", "sim_date": "2025-11-05", "devices": [_hdd_payload(9)]})
+    res = client.post("/report", json={"hostname": "R", "sim_date": "2025-11-01", "devices": [_hdd_payload(2)]}).json()
+    assert res["scores"][0]["day"] == "2025-11-01" and res["scores"][0]["risk_score"] == pytest.approx(0.2)
+
+
+@pytest.mark.parametrize("bad", ["2025-13-45", "2025-01-01\nx", "2999-01-01", "어제"])
+def test_bad_sim_date_falls_back_to_collected_day(bad):
+    from collector.live_scores import report_day
+
+    assert report_day(bad, "2026-12-21T16:00:00Z") == "2026-12-22"
+
+
+def test_nan_fields_do_not_make_false_alerts():
+    nan = float("nan")
+    h = H.health_score({"protocol": "nvme", "nvme_critical_warning": nan, "nvme_media_errors": nan,
+                        "nvme_percentage_used": 5})
+    assert h.score < 0.1 and "nan" not in h.reason
