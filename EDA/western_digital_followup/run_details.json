@@ -1,0 +1,10 @@
+{
+  "eligible_rows": 43902287,
+  "train_rows": 13241604,
+  "validation_rows": 6972756,
+  "test_rows": 23687927,
+  "hard_negative_rows": 14887,
+  "hard_negative_multiplier": 3,
+  "rounds": 32,
+  "alert_budget_per_100k": 20
+}

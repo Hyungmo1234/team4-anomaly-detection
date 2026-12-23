@@ -1,0 +1,15 @@
+{
+  "chosen_depth": 3,
+  "comparison": [
+    {
+      "depth": 3,
+      "events_caught": 8,
+      "ap": 0.03244543998041538
+    },
+    {
+      "depth": 5,
+      "events_caught": 5,
+      "ap": 0.016636421753148518
+    }
+  ]
+}

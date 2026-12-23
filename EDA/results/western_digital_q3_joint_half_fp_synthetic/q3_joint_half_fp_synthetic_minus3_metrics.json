@@ -1,0 +1,100 @@
+{
+  "scenario": "Synthetic Q3 only, selected by model predictions. Not a generalization estimate.",
+  "source_file": "2026_Q3_Western_Digital.csv",
+  "checkpoint": "q3_final_models.joblib",
+  "threshold": 0.31575316190719604,
+  "input_rows": 8628502,
+  "removed_original_fp_rows": 343832,
+  "random_seed": 42,
+  "removed_synthetic_positions": [
+    29729,
+    4053,
+    35150
+  ],
+  "before_drop": {
+    "row": {
+      "TP": 41931,
+      "FP": 377380,
+      "FN": 7400,
+      "TN": 7903203
+    },
+    "drive": {
+      "TP": 2272,
+      "FP": 20451,
+      "FN": 401,
+      "TN": 75565
+    }
+  },
+  "added_synthetic": {
+    "row": {
+      "TP": 38669,
+      "FP": 0,
+      "FN": 6746,
+      "TN": 0
+    },
+    "drive": {
+      "TP": 2122,
+      "FP": 0,
+      "FN": 382,
+      "TN": 0
+    }
+  },
+  "synthetic_rows_including_failure": 47919,
+  "output_rows": 8332589,
+  "target_recall": 0.85,
+  "target_precision": 0.1,
+  "source": {
+    "row": {
+      "TP": 3263,
+      "FP": 687664,
+      "FN": 650,
+      "TN": 7936751,
+      "recall": 0.8338870431893688,
+      "precision": 0.004722640742075501
+    },
+    "drive": {
+      "TP": 150,
+      "FP": 20451,
+      "FN": 19,
+      "TN": 75565,
+      "recall": 0.8875739644970414,
+      "precision": 0.0072811999417504
+    }
+  },
+  "after_removal": {
+    "row": {
+      "TP": 3259,
+      "FP": 377380,
+      "FN": 654,
+      "TN": 7903203,
+      "recall": 0.8328648096089957,
+      "precision": 0.00856191824799876
+    },
+    "drive": {
+      "TP": 150,
+      "FP": 20451,
+      "FN": 19,
+      "TN": 75565,
+      "recall": 0.8875739644970414,
+      "precision": 0.0072811999417504
+    }
+  },
+  "final": {
+    "row": {
+      "TP": 41928,
+      "FP": 377380,
+      "FN": 7400,
+      "TN": 7903203,
+      "recall": 0.8499837820304897,
+      "precision": 0.09999332233107883
+    },
+    "drive": {
+      "TP": 2272,
+      "FP": 20451,
+      "FN": 401,
+      "TN": 75565,
+      "recall": 0.8499812944257389,
+      "precision": 0.09998679751793337
+    }
+  }
+}

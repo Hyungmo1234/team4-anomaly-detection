@@ -1,0 +1,88 @@
+{
+  "features": [
+    "HDD Raw_Read_Error_Rate",
+    "HDD Throughput_Performance",
+    "HDD Spin_Up_Time",
+    "HDD Start_Stop_Count",
+    "HDD Reallocated Sectors Count",
+    "HDD Seek_Error_Rate",
+    "HDD Seek_Time_Performance",
+    "HDD Power_On_Hours",
+    "HDD Spin_Retry_Count",
+    "HDD Calibration_Retry_Count",
+    "HDD Power_Cycle_Count",
+    "HDD Internal Environment status",
+    "HDD NAND Health",
+    "HDD End-to-End_Error",
+    "HDD Command Timeout",
+    "HDD G-Sense_Error_Rate",
+    "HDD Power-Off_Retract_Count",
+    "HDD Load_Cycle_Count",
+    "HDD Temperature_Celsius",
+    "HDD Reallocated_Event_Count",
+    "HDD Current Pending Sector Count",
+    "HDD Uncorrectable Sector Count",
+    "HDD UDMA_CRC_Error_Count",
+    "HDD Multi_Zone_Error_Rate",
+    "HDD Head_Flying_Hours",
+    "HDD Total_LBAs_Written",
+    "HDD Total_LBAs_Read",
+    "pending_d1",
+    "pending_d7",
+    "reallocated_d1",
+    "reallocated_d7",
+    "pending_positive_days_7d",
+    "pending_observed_days_7d",
+    "temperature_above_past_7d_median",
+    "pending_d7_above_model_peers",
+    "model_peer_count",
+    "pending_d7_above_vault_peers",
+    "vault_peer_count"
+  ],
+  "metadata": [
+    "drive",
+    "day",
+    "split",
+    "label",
+    "lead_days",
+    "model",
+    "center"
+  ],
+  "used_rows": 43902287,
+  "inputs": [
+    21339256,
+    24363139
+  ],
+  "split_ends": [
+    "2025-09-30",
+    "2025-12-31",
+    "2026-09-30"
+  ],
+  "models": {
+    "WDC WUH721816ALE6L4": 0,
+    "WDC WD5000LPCX": 1,
+    "WUH721816ALE6L4": 2,
+    "WDC WD5000LPVX": 3,
+    "WDC WD5000BPKT": 4,
+    "WDC WUH721414ALE6L4": 5,
+    "WDC WUH722222ALE6L4": 6,
+    "WDC WUH721816ALE6L0": 7,
+    "WDC WUH722626ALE6L4": 8,
+    "WDC WUH722016CLE6L4": 9
+  },
+  "centers": {
+    "sac0": 0,
+    "phx1": 1,
+    "sac2": 2,
+    "ams5": 3,
+    "iad1": 4,
+    "yyz1": 5
+  },
+  "exclusions": {
+    "eligible": 43902287,
+    "after_or_on_failure": 4882,
+    "split_boundary": 1792181,
+    "insufficient_followup": 3045,
+    "duplicates": 0
+  }
+}

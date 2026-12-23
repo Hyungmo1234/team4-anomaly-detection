@@ -1,0 +1,17 @@
+{
+  "train": {
+    "rows": 13241604,
+    "positive_rows": 1699,
+    "events": 260
+  },
+  "validation": {
+    "rows": 6972756,
+    "positive_rows": 588,
+    "events": 91
+  },
+  "test": {
+    "rows": 23687927,
+    "positive_rows": 3333,
+    "events": 507
+  }
+}
