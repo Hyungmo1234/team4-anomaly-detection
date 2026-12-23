@@ -1,0 +1,288 @@
+{
+  "version": 1,
+  "brand": "HGST",
+  "end": "2026-06-30",
+  "minimum": 100,
+  "bounds": [
+    {
+      "model": "HGST HUH721010ALE600",
+      "metric": "smart_196_raw",
+      "N": 20,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721010ALE600",
+      "metric": "smart_197_raw",
+      "N": 20,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721010ALE600",
+      "metric": "smart_198_raw",
+      "N": 20,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721010ALE600",
+      "metric": "smart_5_raw",
+      "N": 20,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721212ALE600",
+      "metric": "smart_196_raw",
+      "N": 2599,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721212ALE600",
+      "metric": "smart_197_raw",
+      "N": 2599,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721212ALE600",
+      "metric": "smart_198_raw",
+      "N": 2599,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721212ALE600",
+      "metric": "smart_5_raw",
+      "N": 2599,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721212ALE604",
+      "metric": "smart_196_raw",
+      "N": 13195,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721212ALE604",
+      "metric": "smart_197_raw",
+      "N": 13195,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721212ALE604",
+      "metric": "smart_198_raw",
+      "N": 13195,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721212ALE604",
+      "metric": "smart_5_raw",
+      "N": 13195,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721212ALN604",
+      "metric": "smart_196_raw",
+      "N": 9685,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721212ALN604",
+      "metric": "smart_197_raw",
+      "N": 9685,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721212ALN604",
+      "metric": "smart_198_raw",
+      "N": 9685,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH721212ALN604",
+      "metric": "smart_5_raw",
+      "N": 9685,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH728080ALE600",
+      "metric": "smart_196_raw",
+      "N": 110,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH728080ALE600",
+      "metric": "smart_197_raw",
+      "N": 110,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH728080ALE600",
+      "metric": "smart_198_raw",
+      "N": 110,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH728080ALE600",
+      "metric": "smart_5_raw",
+      "N": 110,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH728080ALE604",
+      "metric": "smart_196_raw",
+      "N": 71,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH728080ALE604",
+      "metric": "smart_197_raw",
+      "N": 71,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH728080ALE604",
+      "metric": "smart_198_raw",
+      "N": 71,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUH728080ALE604",
+      "metric": "smart_5_raw",
+      "N": 71,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUS728T8TALE6L4",
+      "metric": "smart_196_raw",
+      "N": 18,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUS728T8TALE6L4",
+      "metric": "smart_197_raw",
+      "N": 18,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUS728T8TALE6L4",
+      "metric": "smart_198_raw",
+      "N": 18,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "HGST HUS728T8TALE6L4",
+      "metric": "smart_5_raw",
+      "N": 18,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    }
+  ]
+}

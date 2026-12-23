@@ -1,0 +1,1488 @@
+{
+  "version": 1,
+  "brand": "Seagate",
+  "end": "2026-06-30",
+  "minimum": 100,
+  "bounds": [
+    {
+      "model": "ST10000NM001G",
+      "metric": "smart_187_raw",
+      "N": 28,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST10000NM001G",
+      "metric": "smart_188_raw",
+      "N": 28,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST10000NM001G",
+      "metric": "smart_197_raw",
+      "N": 28,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST10000NM001G",
+      "metric": "smart_198_raw",
+      "N": 28,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST10000NM001G",
+      "metric": "smart_5_raw",
+      "N": 28,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST10000NM0086",
+      "metric": "smart_187_raw",
+      "N": 965,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST10000NM0086",
+      "metric": "smart_188_raw",
+      "N": 965,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST10000NM0086",
+      "metric": "smart_197_raw",
+      "N": 965,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST10000NM0086",
+      "metric": "smart_198_raw",
+      "N": 965,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST10000NM0086",
+      "metric": "smart_5_raw",
+      "N": 965,
+      "Q1": 0.0,
+      "Q3": 152.0,
+      "IQR": 152.0,
+      "low": -228.0,
+      "high": 380.0
+    },
+    {
+      "model": "ST1000LM024 HN",
+      "metric": "smart_196_raw",
+      "N": 1,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST1000LM024 HN",
+      "metric": "smart_197_raw",
+      "N": 1,
+      "Q1": 17.0,
+      "Q3": 35.0,
+      "IQR": 18.0,
+      "low": -10.0,
+      "high": 62.0
+    },
+    {
+      "model": "ST1000LM024 HN",
+      "metric": "smart_198_raw",
+      "N": 1,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST1000LM024 HN",
+      "metric": "smart_5_raw",
+      "N": 1,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0007",
+      "metric": "smart_187_raw",
+      "N": 972,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0007",
+      "metric": "smart_188_raw",
+      "N": 972,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0007",
+      "metric": "smart_197_raw",
+      "N": 972,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0007",
+      "metric": "smart_198_raw",
+      "N": 972,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0007",
+      "metric": "smart_5_raw",
+      "N": 972,
+      "Q1": 0.0,
+      "Q3": 8.0,
+      "IQR": 8.0,
+      "low": -12.0,
+      "high": 20.0
+    },
+    {
+      "model": "ST12000NM0008",
+      "metric": "smart_187_raw",
+      "N": 18520,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0008",
+      "metric": "smart_188_raw",
+      "N": 18520,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0008",
+      "metric": "smart_197_raw",
+      "N": 18520,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0008",
+      "metric": "smart_198_raw",
+      "N": 18520,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0008",
+      "metric": "smart_5_raw",
+      "N": 18520,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM000J",
+      "metric": "smart_187_raw",
+      "N": 1079,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM000J",
+      "metric": "smart_188_raw",
+      "N": 1079,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM000J",
+      "metric": "smart_197_raw",
+      "N": 1079,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM000J",
+      "metric": "smart_198_raw",
+      "N": 1079,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM000J",
+      "metric": "smart_5_raw",
+      "N": 1079,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM001G",
+      "metric": "smart_187_raw",
+      "N": 13176,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM001G",
+      "metric": "smart_188_raw",
+      "N": 13176,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM001G",
+      "metric": "smart_197_raw",
+      "N": 13176,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM001G",
+      "metric": "smart_198_raw",
+      "N": 13176,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM001G",
+      "metric": "smart_5_raw",
+      "N": 13176,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM002H",
+      "metric": "smart_187_raw",
+      "N": 3,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM002H",
+      "metric": "smart_188_raw",
+      "N": 3,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM002H",
+      "metric": "smart_197_raw",
+      "N": 3,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM002H",
+      "metric": "smart_198_raw",
+      "N": 3,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM002H",
+      "metric": "smart_5_raw",
+      "N": 3,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM003G",
+      "metric": "smart_187_raw",
+      "N": 28,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM003G",
+      "metric": "smart_188_raw",
+      "N": 28,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM003G",
+      "metric": "smart_197_raw",
+      "N": 28,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM003G",
+      "metric": "smart_198_raw",
+      "N": 28,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM003G",
+      "metric": "smart_5_raw",
+      "N": 28,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0117",
+      "metric": "smart_187_raw",
+      "N": 6,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0117",
+      "metric": "smart_188_raw",
+      "N": 6,
+      "Q1": 0.0,
+      "Q3": 4295032833.0,
+      "IQR": 4295032833.0,
+      "low": -6442549249.5,
+      "high": 10737582082.5
+    },
+    {
+      "model": "ST12000NM0117",
+      "metric": "smart_197_raw",
+      "N": 6,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0117",
+      "metric": "smart_198_raw",
+      "N": 6,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST12000NM0117",
+      "metric": "smart_5_raw",
+      "N": 6,
+      "Q1": 0.0,
+      "Q3": 42.0,
+      "IQR": 42.0,
+      "low": -63.0,
+      "high": 105.0
+    },
+    {
+      "model": "ST14000NM000J",
+      "metric": "smart_187_raw",
+      "N": 497,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM000J",
+      "metric": "smart_188_raw",
+      "N": 497,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM000J",
+      "metric": "smart_197_raw",
+      "N": 497,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM000J",
+      "metric": "smart_198_raw",
+      "N": 497,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM000J",
+      "metric": "smart_5_raw",
+      "N": 497,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM0018",
+      "metric": "smart_187_raw",
+      "N": 62,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM0018",
+      "metric": "smart_188_raw",
+      "N": 62,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM0018",
+      "metric": "smart_197_raw",
+      "N": 62,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM0018",
+      "metric": "smart_198_raw",
+      "N": 62,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM0018",
+      "metric": "smart_5_raw",
+      "N": 62,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM001G",
+      "metric": "smart_187_raw",
+      "N": 10497,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM001G",
+      "metric": "smart_188_raw",
+      "N": 10497,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM001G",
+      "metric": "smart_197_raw",
+      "N": 10497,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM001G",
+      "metric": "smart_198_raw",
+      "N": 10497,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM001G",
+      "metric": "smart_5_raw",
+      "N": 10497,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM002J",
+      "metric": "smart_187_raw",
+      "N": 25,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM002J",
+      "metric": "smart_188_raw",
+      "N": 25,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM002J",
+      "metric": "smart_197_raw",
+      "N": 25,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM002J",
+      "metric": "smart_198_raw",
+      "N": 25,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM002J",
+      "metric": "smart_5_raw",
+      "N": 25,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM0138",
+      "metric": "smart_187_raw",
+      "N": 1234,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM0138",
+      "metric": "smart_188_raw",
+      "N": 1234,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM0138",
+      "metric": "smart_197_raw",
+      "N": 1234,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM0138",
+      "metric": "smart_198_raw",
+      "N": 1234,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST14000NM0138",
+      "metric": "smart_5_raw",
+      "N": 1234,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM000G",
+      "metric": "smart_187_raw",
+      "N": 16,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM000G",
+      "metric": "smart_188_raw",
+      "N": 16,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM000G",
+      "metric": "smart_197_raw",
+      "N": 16,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM000G",
+      "metric": "smart_198_raw",
+      "N": 16,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM000G",
+      "metric": "smart_5_raw",
+      "N": 16,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM000J",
+      "metric": "smart_187_raw",
+      "N": 170,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM000J",
+      "metric": "smart_188_raw",
+      "N": 170,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM000J",
+      "metric": "smart_197_raw",
+      "N": 170,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM000J",
+      "metric": "smart_198_raw",
+      "N": 170,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM000J",
+      "metric": "smart_5_raw",
+      "N": 170,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM001G",
+      "metric": "smart_187_raw",
+      "N": 35099,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM001G",
+      "metric": "smart_188_raw",
+      "N": 35099,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM001G",
+      "metric": "smart_197_raw",
+      "N": 35099,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM001G",
+      "metric": "smart_198_raw",
+      "N": 35099,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM001G",
+      "metric": "smart_5_raw",
+      "N": 35099,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM002H",
+      "metric": "smart_187_raw",
+      "N": 33,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM002H",
+      "metric": "smart_188_raw",
+      "N": 33,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM002H",
+      "metric": "smart_197_raw",
+      "N": 33,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM002H",
+      "metric": "smart_198_raw",
+      "N": 33,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM002H",
+      "metric": "smart_5_raw",
+      "N": 33,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM002J",
+      "metric": "smart_187_raw",
+      "N": 467,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM002J",
+      "metric": "smart_188_raw",
+      "N": 467,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM002J",
+      "metric": "smart_197_raw",
+      "N": 467,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM002J",
+      "metric": "smart_198_raw",
+      "N": 467,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM002J",
+      "metric": "smart_5_raw",
+      "N": 467,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM005G",
+      "metric": "smart_187_raw",
+      "N": 25,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM005G",
+      "metric": "smart_188_raw",
+      "N": 25,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM005G",
+      "metric": "smart_197_raw",
+      "N": 25,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM005G",
+      "metric": "smart_198_raw",
+      "N": 25,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST16000NM005G",
+      "metric": "smart_5_raw",
+      "N": 25,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST18000NM000J",
+      "metric": "smart_187_raw",
+      "N": 68,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST18000NM000J",
+      "metric": "smart_188_raw",
+      "N": 68,
+      "Q1": 0.0,
+      "Q3": 12885098499.0,
+      "IQR": 12885098499.0,
+      "low": -19327647748.5,
+      "high": 32212746247.5
+    },
+    {
+      "model": "ST18000NM000J",
+      "metric": "smart_197_raw",
+      "N": 68,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST18000NM000J",
+      "metric": "smart_198_raw",
+      "N": 68,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST18000NM000J",
+      "metric": "smart_5_raw",
+      "N": 68,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST24000NM002H",
+      "metric": "smart_187_raw",
+      "N": 9624,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST24000NM002H",
+      "metric": "smart_188_raw",
+      "N": 9624,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST24000NM002H",
+      "metric": "smart_197_raw",
+      "N": 9624,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST24000NM002H",
+      "metric": "smart_198_raw",
+      "N": 9624,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST24000NM002H",
+      "metric": "smart_5_raw",
+      "N": 9624,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST500LM012 HN",
+      "metric": "smart_196_raw",
+      "N": 54,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST500LM012 HN",
+      "metric": "smart_197_raw",
+      "N": 54,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST500LM012 HN",
+      "metric": "smart_198_raw",
+      "N": 54,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST500LM012 HN",
+      "metric": "smart_5_raw",
+      "N": 54,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST500LM021",
+      "metric": "smart_187_raw",
+      "N": 23,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST500LM021",
+      "metric": "smart_188_raw",
+      "N": 23,
+      "Q1": 1.0,
+      "Q3": 8590065666.0,
+      "IQR": 8590065665.0,
+      "low": -12885098496.5,
+      "high": 21475164163.5
+    },
+    {
+      "model": "ST500LM021",
+      "metric": "smart_197_raw",
+      "N": 23,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST500LM021",
+      "metric": "smart_198_raw",
+      "N": 23,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST500LM021",
+      "metric": "smart_5_raw",
+      "N": 23,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST500LM030",
+      "metric": "smart_187_raw",
+      "N": 156,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST500LM030",
+      "metric": "smart_188_raw",
+      "N": 156,
+      "Q1": 8590065666.0,
+      "Q3": 30065229831.0,
+      "IQR": 21475164165.0,
+      "low": -23622680581.5,
+      "high": 62277976078.5
+    },
+    {
+      "model": "ST500LM030",
+      "metric": "smart_197_raw",
+      "N": 156,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST500LM030",
+      "metric": "smart_198_raw",
+      "N": 156,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST500LM030",
+      "metric": "smart_5_raw",
+      "N": 156,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000DM002",
+      "metric": "smart_187_raw",
+      "N": 6901,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000DM002",
+      "metric": "smart_188_raw",
+      "N": 6901,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000DM002",
+      "metric": "smart_197_raw",
+      "N": 6901,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000DM002",
+      "metric": "smart_198_raw",
+      "N": 6901,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000DM002",
+      "metric": "smart_5_raw",
+      "N": 6901,
+      "Q1": 0.0,
+      "Q3": 8.0,
+      "IQR": 8.0,
+      "low": -12.0,
+      "high": 20.0
+    },
+    {
+      "model": "ST8000DM005",
+      "metric": "smart_187_raw",
+      "N": 21,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000DM005",
+      "metric": "smart_188_raw",
+      "N": 21,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000DM005",
+      "metric": "smart_197_raw",
+      "N": 21,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000DM005",
+      "metric": "smart_198_raw",
+      "N": 21,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000DM005",
+      "metric": "smart_5_raw",
+      "N": 21,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000NM000A",
+      "metric": "smart_187_raw",
+      "N": 239,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000NM000A",
+      "metric": "smart_188_raw",
+      "N": 239,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000NM000A",
+      "metric": "smart_197_raw",
+      "N": 239,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000NM000A",
+      "metric": "smart_198_raw",
+      "N": 239,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000NM000A",
+      "metric": "smart_5_raw",
+      "N": 239,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000NM0055",
+      "metric": "smart_187_raw",
+      "N": 13109,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000NM0055",
+      "metric": "smart_188_raw",
+      "N": 13109,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000NM0055",
+      "metric": "smart_197_raw",
+      "N": 13109,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000NM0055",
+      "metric": "smart_198_raw",
+      "N": 13109,
+      "Q1": 0.0,
+      "Q3": 0.0,
+      "IQR": 0.0,
+      "low": 0.0,
+      "high": 0.0
+    },
+    {
+      "model": "ST8000NM0055",
+      "metric": "smart_5_raw",
+      "N": 13109,
+      "Q1": 0.0,
+      "Q3": 8.0,
+      "IQR": 8.0,
+      "low": -12.0,
+      "high": 20.0
+    }
+  ]
+}
