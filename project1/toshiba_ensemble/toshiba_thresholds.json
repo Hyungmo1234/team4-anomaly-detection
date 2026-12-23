@@ -1,0 +1,7 @@
+{
+  "model_name": "Ens_A3_Prob2(XGB+HGB)",
+  "warning": 0.3285062313079834,
+  "danger": 0.6678676605224609,
+  "warning_target_q2_recall": 0.88,
+  "danger_target_q2_recall": 0.75
+}

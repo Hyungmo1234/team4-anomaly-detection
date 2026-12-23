@@ -1,0 +1,277 @@
+{
+  "manufacturer": "Toshiba",
+  "target": "failure_within_30d",
+  "features": [
+    "smart_1_raw",
+    "smart_2_raw",
+    "smart_3_raw",
+    "smart_4_raw",
+    "smart_5_raw",
+    "smart_7_raw",
+    "smart_8_raw",
+    "smart_9_raw",
+    "smart_10_raw",
+    "smart_12_raw",
+    "smart_191_raw",
+    "smart_192_raw",
+    "smart_193_raw",
+    "smart_194_raw",
+    "smart_196_raw",
+    "smart_197_raw",
+    "smart_198_raw",
+    "smart_199_raw",
+    "smart_240_raw",
+    "smart_5_raw_d7",
+    "smart_196_raw_d7",
+    "smart_197_raw_d7",
+    "smart_198_raw_d7",
+    "smart_1_raw_d7",
+    "smart_7_raw_d7",
+    "smart_192_raw_d7",
+    "smart_193_raw_d7",
+    "smart_194_raw_d7",
+    "smart_199_raw_d7",
+    "smart_5_raw_d14",
+    "smart_196_raw_d14",
+    "smart_197_raw_d14",
+    "smart_198_raw_d14",
+    "smart_1_raw_d14",
+    "smart_7_raw_d14",
+    "smart_192_raw_d14",
+    "smart_193_raw_d14",
+    "smart_194_raw_d14",
+    "smart_199_raw_d14",
+    "smart_5_raw_pos7",
+    "smart_196_raw_pos7",
+    "smart_197_raw_pos7",
+    "smart_198_raw_pos7",
+    "any_sector_inc_7d",
+    "any_sector_inc_14d",
+    "iforest_anomaly_score"
+  ],
+  "iforest_input_features": [
+    "smart_1_raw",
+    "smart_2_raw",
+    "smart_3_raw",
+    "smart_4_raw",
+    "smart_5_raw",
+    "smart_7_raw",
+    "smart_8_raw",
+    "smart_9_raw",
+    "smart_10_raw",
+    "smart_12_raw",
+    "smart_191_raw",
+    "smart_192_raw",
+    "smart_193_raw",
+    "smart_194_raw",
+    "smart_196_raw",
+    "smart_197_raw",
+    "smart_198_raw",
+    "smart_199_raw",
+    "smart_240_raw",
+    "smart_5_raw_d7",
+    "smart_196_raw_d7",
+    "smart_197_raw_d7",
+    "smart_198_raw_d7",
+    "smart_1_raw_d7",
+    "smart_7_raw_d7",
+    "smart_192_raw_d7",
+    "smart_193_raw_d7",
+    "smart_194_raw_d7",
+    "smart_199_raw_d7",
+    "smart_5_raw_d14",
+    "smart_196_raw_d14",
+    "smart_197_raw_d14",
+    "smart_198_raw_d14",
+    "smart_1_raw_d14",
+    "smart_7_raw_d14",
+    "smart_192_raw_d14",
+    "smart_193_raw_d14",
+    "smart_194_raw_d14",
+    "smart_199_raw_d14",
+    "smart_5_raw_pos7",
+    "smart_196_raw_pos7",
+    "smart_197_raw_pos7",
+    "smart_198_raw_pos7",
+    "any_sector_inc_7d",
+    "any_sector_inc_14d"
+  ],
+  "smart_cols": [
+    "smart_1_raw",
+    "smart_2_raw",
+    "smart_3_raw",
+    "smart_4_raw",
+    "smart_5_raw",
+    "smart_7_raw",
+    "smart_8_raw",
+    "smart_9_raw",
+    "smart_10_raw",
+    "smart_12_raw",
+    "smart_191_raw",
+    "smart_192_raw",
+    "smart_193_raw",
+    "smart_194_raw",
+    "smart_196_raw",
+    "smart_197_raw",
+    "smart_198_raw",
+    "smart_199_raw",
+    "smart_240_raw"
+  ],
+  "smart_medians": {
+    "smart_1_raw": 0.0,
+    "smart_2_raw": 0.0,
+    "smart_3_raw": 7936.0,
+    "smart_4_raw": 11.0,
+    "smart_5_raw": 0.0,
+    "smart_7_raw": 0.0,
+    "smart_8_raw": 0.0,
+    "smart_9_raw": 26866.0,
+    "smart_10_raw": 0.0,
+    "smart_12_raw": 11.0,
+    "smart_191_raw": 2.0,
+    "smart_192_raw": 8.0,
+    "smart_193_raw": 33.0,
+    "smart_194_raw": 33.0,
+    "smart_196_raw": 0.0,
+    "smart_197_raw": 0.0,
+    "smart_198_raw": 0.0,
+    "smart_199_raw": 0.0,
+    "smart_240_raw": 0.0
+  },
+  "delta_cols": [
+    "smart_5_raw",
+    "smart_196_raw",
+    "smart_197_raw",
+    "smart_198_raw",
+    "smart_1_raw",
+    "smart_7_raw",
+    "smart_192_raw",
+    "smart_193_raw",
+    "smart_194_raw",
+    "smart_199_raw"
+  ],
+  "sector_cols": [
+    "smart_5_raw",
+    "smart_196_raw",
+    "smart_197_raw",
+    "smart_198_raw"
+  ],
+  "selected_ensemble": {
+    "name": "Ens_A3_Prob2(XGB+HGB)",
+    "blend_mode": "probability_mean",
+    "weights": {
+      "XGBoost": 0.5,
+      "HistGB": 0.5,
+      "LR": 0.0,
+      "IF_rank": 0.0
+    }
+  },
+  "all_ensemble_specs": {
+    "Ens_A1_Rank3(XGB+HGB+LR)": {
+      "blend_mode": "rank_average",
+      "weights": {
+        "XGBoost": 0.333333,
+        "HistGB": 0.333333,
+        "LR": 0.333333,
+        "IF_rank": 0.0
+      }
+    },
+    "Ens_A2_Rank2(XGB+HGB)": {
+      "blend_mode": "rank_average",
+      "weights": {
+        "XGBoost": 0.5,
+        "HistGB": 0.5,
+        "LR": 0.0,
+        "IF_rank": 0.0
+      }
+    },
+    "Ens_A3_Prob2(XGB+HGB)": {
+      "blend_mode": "probability_mean",
+      "weights": {
+        "XGBoost": 0.5,
+        "HistGB": 0.5,
+        "LR": 0.0,
+        "IF_rank": 0.0
+      }
+    },
+    "Ens_B1_Blend95_5(Rank2+IF)": {
+      "blend_mode": "rank_average",
+      "weights": {
+        "XGBoost": 0.475,
+        "HistGB": 0.475,
+        "LR": 0.0,
+        "IF_rank": 0.05
+      }
+    },
+    "Ens_B2_Blend90_10(Rank2+IF)": {
+      "blend_mode": "rank_average",
+      "weights": {
+        "XGBoost": 0.45,
+        "HistGB": 0.45,
+        "LR": 0.0,
+        "IF_rank": 0.1
+      }
+    },
+    "Ens_B3_Blend95_5(Rank3+IF)": {
+      "blend_mode": "rank_average",
+      "weights": {
+        "XGBoost": 0.316667,
+        "HistGB": 0.316667,
+        "LR": 0.316667,
+        "IF_rank": 0.05
+      }
+    }
+  },
+  "models": [
+    {
+      "name": "XGBoost",
+      "file": "models/toshiba_xgb.joblib",
+      "type": "xgboost.XGBClassifier",
+      "has_predict_proba": true,
+      "weight": 0.5
+    },
+    {
+      "name": "HistGB",
+      "file": "models/toshiba_histgb.joblib",
+      "type": "sklearn.ensemble.HistGradientBoostingClassifier",
+      "has_predict_proba": true,
+      "weight": 0.5
+    },
+    {
+      "name": "LR",
+      "file": "models/toshiba_lr_pipeline.joblib",
+      "type": "sklearn.pipeline.Pipeline(StandardScaler + clip[-10,10] + SGDClassifier)",
+      "has_predict_proba": true,
+      "weight": 0.0
+    },
+    {
+      "name": "IsolationForest",
+      "file": "models/toshiba_iforest.joblib",
+      "type": "sklearn.ensemble.IsolationForest",
+      "has_predict_proba": false,
+      "usage": "iforest_anomaly_score = -score_samples(X[:, :45])",
+      "if_rank_weight": 0.0
+    }
+  ],
+  "bundle_file": "models/toshiba_ensemble_models.joblib",
+  "thresholds_file": "toshiba_thresholds.json",
+  "thresholds": {
+    "model_name": "Ens_A3_Prob2(XGB+HGB)",
+    "warning": 0.3285062313079834,
+    "danger": 0.6678676605224609,
+    "warning_target_q2_recall": 0.88,
+    "danger_target_q2_recall": 0.75
+  },
+  "prob_ensemble_alternative": {
+    "name": "Ens_A3_Prob2(XGB+HGB)",
+    "blend_mode": "probability_mean",
+    "weights": {
+      "XGBoost": 0.5,
+      "HistGB": 0.5,
+      "LR": 0.0,
+      "IF_rank": 0.0
+    },
+    "warning": 0.3285062313079834,
+    "danger": 0.6678676605224609
+  }
+}
